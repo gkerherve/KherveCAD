@@ -224,6 +224,7 @@ class View3D(QWidget):
     tab_pressed = pyqtSignal()
     #: right-click on the view, not picking (round_ui.context_menu)
     context_requested = pyqtSignal(object)
+    empty_clicked = pyqtSignal()
 
     #: past this many triangles, orbiting/panning/zooming draws a
     #: decimated "draft" mesh for a snappy frame rate, then the full
@@ -2275,6 +2276,9 @@ class View3D(QWidget):
             self._pick_down = None
         self._right_down = event.pos() \
             if event.button() == Qt.RightButton else None
+        self._left_still = event.pos() if (
+            event.button() == Qt.LeftButton and self._pick_cb is None
+            and self.edit_tool is None) else None
         self._last = event.pos()
         if event.button() == Qt.LeftButton:
             self._mode = "orbit"
@@ -2327,10 +2331,32 @@ class View3D(QWidget):
             self.update()
             self.context_requested.emit(event.pos())
             return
+        still = getattr(self, "_left_still", None)
+        self._left_still = None
+        if still is not None and event.button() == Qt.LeftButton and \
+                (event.pos() - still).manhattanLength() <= 4 and \
+                self.empty_click(event.pos().x(), event.pos().y()):
+            self.empty_clicked.emit()
         self._last = None
         self._mode = None
         self._fast = False
         self.update()                     # repaint the final frame crisp
+
+    def empty_click(self, x, y):
+        """True when a still left click at (x, y) hits no model face
+        (2026-12-07, by mouse: a click on empty space never let go of a
+        selected feature, so the next Boss / Cut picked ITS regions)."""
+        from . import anchors
+        if not self.mesh:
+            return True
+        eye, right, up, forward = self._camera()
+        try:
+            index, _point = anchors.pick(
+                self.mesh, lambda v: self._project(eye, right, up,
+                                                   forward, v), x, y)
+        except Exception:
+            return False
+        return index is None
 
     def mouseMoveEvent(self, event):
         if self.edit_tool is not None and self._pick_cb is None \

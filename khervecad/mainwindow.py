@@ -211,6 +211,8 @@ class MainWindow(QMainWindow):
         from . import view3d_menu
         self.view3d.context_requested.connect(
             lambda pos: view3d_menu.context_menu(self, pos))
+        self.view3d.empty_clicked.connect(
+            lambda: stop_tool.unselect(self))
         self.model.node_changed.connect(lambda _n: self._model_edited())
         self.model.references_changed.connect(self._model_edited)
         self.model.drawing_changed.connect(self._drawing_edited)

@@ -92,3 +92,22 @@ def test_escape_in_a_text_box_keeps_the_tool(win):
         stop_tool.stop = real
         win.view3d.edit_tool = None
     assert not called and not box.hasFocus()
+
+
+def test_a_click_on_empty_space_unselects(win):
+    from PyQt5.QtCore import QPoint, Qt
+    from PyQt5.QtTest import QTest
+    from khervecad.mcp_tools import McpToolExecutor
+    McpToolExecutor(win).execute("apply_code",
+                                 {"code": "cube([10, 10, 10]); // Box\n"})
+    QApplication.processEvents()
+    part = next(c for c in win.model.root.children if c.visible)
+    tree = win.builder.active_tree()
+    tree.select_nodes([part])
+    win.view3d.resize(400, 300)
+    win.show()
+    QApplication.processEvents()
+    assert tree.selected_nodes()
+    QTest.mouseClick(win.view3d, Qt.LeftButton, pos=QPoint(3, 3))
+    QApplication.processEvents()
+    assert not tree.selected_nodes()
