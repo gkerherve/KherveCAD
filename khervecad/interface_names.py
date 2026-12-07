@@ -31,7 +31,7 @@ SOLIDWORKS = {
     "translate": "Move/Copy Bodies",
     "rotate": "Rotate Bodies",
     "scale": "Scale",
-    "hole": "Hole",
+    "hole": "Hole Solid (to subtract)",   # the Hole Wizard is the "Hole" (2026-12-07)
     "thread": "Thread",
     "sheet_metal": "Base Flange/Tab",
     "curve": "3D Sketch Curve",
