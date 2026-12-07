@@ -151,6 +151,7 @@ def apply(model, group, part, kind):
         outer.params.update(x=0.0, y=0.0, z=1.0)
     group.params.pop(KEY, None)
     if group.parent is part.parent:
+        part = _body_before(model, group, part)
         diff = model.wrap_nodes([part, group], "difference")
     else:
         # a part nested deeper (inside an Object's groups): the cut goes
@@ -170,6 +171,37 @@ def apply(model, group, part, kind):
             extent.refresh(model)
         model.node_changed.emit(diff)
     return diff
+
+
+#: on the union _body_before makes: plumbing, no row in History
+CUT_BODY = "cut_body"
+
+_NOT_BODY = ("assign", "variables", "ref_plane", "ref_axis", "ref_point",
+             "scad_use", "echo", "assert")
+
+
+def _body_before(model, group, part):
+    """A cut cuts EVERYTHING built before it, as SolidWorks' single body
+    (2026-12-07, the ash tray: a pocket sketched on the bottom plane cut
+    only the post, the sibling just before it, and the revolved base
+    beside it filled the pocket back). The visible solids before the
+    sketch at its level join *part* in one union "Body"."""
+    parent = group.parent
+    i = parent.children.index(group)
+    def solid(n):
+        from .model import SHAPE_3D
+        return n.visible and n.type not in _NOT_BODY and any(
+            k.category == SHAPE_3D or k.type in (
+                "linear_extrude", "rotate_extrude") for k in n.walk())
+    before = [n for n in parent.children[:i] if n is part or solid(n)]
+    if len(before) < 2 or part not in before:
+        return part
+    body = model.wrap_nodes(before, "union")
+    if body is None:
+        return part
+    body.name = "Body"
+    body.params[CUT_BODY] = True        # History looks through it
+    return body
 
 
 def _closed_area(model, group, shapes):

@@ -139,3 +139,32 @@ def test_a_boss_on_a_face_in_main_joins_the_part(win):
     QApplication.processEvents()
     cut_feature.apply(m, group, part, "extruded_boss")
     assert group.parent is part
+
+
+def test_a_cut_cuts_every_body_before_it(win):
+    """Ash tray: a pocket from the bottom plane cut only the post."""
+    from khervecad import analysis, mesh
+    m = win.model
+    base = m.add_node("cube", {"width": 40, "depth": 40, "height": 10,
+                               "center": True}, parent=m.root, name="Base")
+    post = m.add_node("cylinder", {"r1": 8, "r2": 8, "height": 20},
+                      parent=m.root, name="Post")
+    group = m.add_node("union", {"z": -5}, parent=m.root,
+                       name="Sketch on plane")
+    m.add_node("circle", {"x": 0, "y": 0, "radius": 4}, parent=group)
+    cut_feature.apply(m, group, post, "extruded_cut")
+    diff = group.parent
+    assert diff.type == "difference"
+    body = diff.children[0]
+    assert base in list(body.walk()) and post in list(body.walk())
+
+
+def test_a_pattern_of_a_plane_sketch_cut_copies_the_hole():
+    from khervecad import feature_mcp
+    from khervecad.model import CadNode
+    diff = CadNode("difference", name="Extruded Cut")
+    body = CadNode("union", name="Body")
+    tool = CadNode("union", name="Sketch on plane")
+    diff.add(body)
+    diff.add(tool)
+    assert feature_mcp._cut_tool(diff) is tool

@@ -74,6 +74,8 @@ def _tool(node):
 
 def is_plumbing(node):
     """Carries a feature, is not one: no row in History."""
+    if node.type == "union" and node.params.get("cut_body"):
+        return True                 # what a cut cuts (cut_feature)
     if is_sketch_group(node):
         return any(not _flat(c) for c in node.children)
     if node.type == "difference":

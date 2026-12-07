@@ -246,9 +246,11 @@ def test_history_lists_features_in_the_order_made(win):
     assert listed[-1] is cut                         # made last, listed last
     assert not any(n.type == "difference" or
                    feature_list.is_sketch_group(n) for n in listed)
-    # the tree walks to the cut BEFORE the bosses
-    walk = [n for n in win.model.root.walk() if n in (b2, b3, cut)]
-    assert walk[0] is cut
+    # the pocket's Difference wraps EVERYTHING before it (2026-12-07,
+    # cut_feature._body_before), the bosses included, as one Body
+    diff = next(n for n in win.model.root.walk() if n.type == "difference"
+                and any(c is cut for c in n.walk()))
+    assert b2 in list(diff.children[0].walk())
 
 
 def test_the_history_view_shows_one_row_a_feature(win):

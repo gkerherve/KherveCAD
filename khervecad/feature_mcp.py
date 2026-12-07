@@ -284,6 +284,14 @@ def _cut_tool(node):
         if tool.name == "Cut sketch" or tool.name.endswith(
                 "(to the part's frame)"):
             return tool
+        # ... and a cut whose sketch kept its own name (a plane sketch,
+        # "Sketch on plane": the ash tray's slot came out as 4 bodies
+        # filling each other's slots, 2026-12-07)
+        from . import cut_feature
+        labels = {v[0] for k, v in cut_feature.ALL.items()
+                  if k not in cut_feature.BOSS}
+        if node.name in labels:
+            return tool
     return node
 
 
