@@ -21,6 +21,7 @@ the Free Software Foundation, either version 3 of the License, or
 """
 
 import re
+import sys
 import subprocess
 from functools import lru_cache
 from pathlib import Path
@@ -51,6 +52,12 @@ def _bundled():
 
 @lru_cache(maxsize=1)
 def get_version() -> str:
+    # a source checkout counts its commits: a VERSION file left behind by
+    # an earlier build froze the title at that build's number (2026-12-07)
+    if not getattr(sys, "frozen", False):
+        count = _git("rev-list", "--count", "HEAD")
+        if count.isdigit():
+            return count
     lines = _bundled()
     if lines and lines[0]:
         # (an older VERSION file wrote "0.1.N+sha": its N is the version)
@@ -63,6 +70,10 @@ def get_version() -> str:
 @lru_cache(maxsize=1)
 def get_commit() -> str:
     """The short sha this build was made from ('' when unknown)."""
+    if not getattr(sys, "frozen", False):
+        sha = _git("rev-parse", "--short", "HEAD")
+        if sha:
+            return sha
     lines = _bundled()
     if lines:
         if len(lines) > 1 and lines[1]:
