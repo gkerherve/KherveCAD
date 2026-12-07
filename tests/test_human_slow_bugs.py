@@ -1,0 +1,73 @@
+"""Bugs met building the Too Tall Toby hex quad plate BY MOUSE
+(2026-12-07, Human Slow mode).
+
+Copyright (C) 2026 Gwilherm Kerherve
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+"""
+
+import pytest
+from PyQt5.QtWidgets import QApplication
+
+from khervecad import cut_feature
+from khervecad.mainwindow import MainWindow
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def win(app):
+    w = MainWindow()
+    yield w
+    w._dirty = False
+    w.close()
+
+
+def _extrudes(node):
+    out = [node] if node.type == "linear_extrude" else []
+    for c in node.children:
+        out += _extrudes(c)
+    return out
+
+
+def _plane_sketch(win, kind="extruded_boss"):
+    m = win.model
+    group = m.add_node("union", {}, parent=m.root,
+                       name="Sketch on Top Plane")
+    group.params[cut_feature.KEY] = kind
+    return group
+
+
+def test_overlapping_circles_ask_for_the_region(win):
+    """A Ø150 with four R90 circles over its edge makes nine regions:
+    Finish must let the user pick one, not extrude all nine."""
+    m = win.model
+    group = _plane_sketch(win)
+    m.add_node("circle", {"x": 0, "y": 0, "radius": 75}, parent=group)
+    for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+        m.add_node("circle", {"x": 112.409 * sx, "y": 112.409 * sy,
+                              "radius": 90}, parent=group)
+    QApplication.processEvents()
+    cut_feature.finish(win, group)
+    QApplication.processEvents()
+    assert win.view3d._pick_cb is not None, "no region pick started"
+    assert not _extrudes(m.root), "extruded every region at once"
+    win.view3d.cancel_pick()
+
+
+def test_nested_circles_still_extrude_at_once(win):
+    """A washer (circle in a circle) is no question: the ring."""
+    m = win.model
+    group = _plane_sketch(win)
+    m.add_node("circle", {"x": 0, "y": 0, "radius": 20}, parent=group)
+    m.add_node("circle", {"x": 0, "y": 0, "radius": 10}, parent=group)
+    QApplication.processEvents()
+    cut_feature.finish(win, group)
+    QApplication.processEvents()
+    assert _extrudes(m.root)

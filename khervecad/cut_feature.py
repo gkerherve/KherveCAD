@@ -259,6 +259,9 @@ def finish(window, group):
     if kind in ("extruded_boss", "extruded_cut") and \
             _closes_with_model_edges(window, group, kind):
         return None
+    if kind in ("extruded_boss", "extruded_cut") and \
+            _ask_overlapping_regions(window, group, kind):
+        return None
     diff = apply(window.model, group, part, kind)
     label = ALL[kind][0]
     if diff is None:
@@ -430,6 +433,41 @@ def _closes_with_model_edges(window, group, kind):
         window.statusBar().showMessage(
             "Click the area your lines close with the part's edges: its "
             "window opens (Shift+click to take several).", 8000)
+    else:
+        group.params[KEY] = kind
+    return bool(started)
+
+
+def _ask_overlapping_regions(window, group, kind):
+    """Shapes that overlap cut the sketch into MORE regions than there
+    are shapes (2026-12-07, the hex quad plate by mouse: a Ø150 with four
+    R90 circles over its edge made nine regions, and Finish extruded all
+    nine): SolidWorks' Selected Contours — the regions show in 3D and the
+    user clicks the one(s) to use. Nested shapes (a washer) are no
+    question. True when that pick was started."""
+    from . import sketch_regions
+    shapes = [s for s in _shapes(group) if s.visible and
+              s.params.get("modifier") != "%"]
+    if len(shapes) < 2:
+        return False
+    try:
+        if len(sketch_regions.faces(shapes)) <= len(shapes):
+            return False
+    except Exception:
+        return False
+    group.params.pop(KEY, None)
+    try:
+        started = sketch_regions.start_3d(
+            window, group, cut=kind == "extruded_cut",
+            on_nothing=lambda: _back_to_sketch(window, group, kind))
+    except Exception:
+        started = False
+    if started:
+        msg = ("The shapes overlap: click the region(s) to %s, then OK "
+               "in its window." % ("cut" if kind == "extruded_cut"
+                                   else "extrude"))
+        window.statusBar().showMessage(msg, 8000)
+        window.view3d.flash(msg, 6000)
     else:
         group.params[KEY] = kind
     return bool(started)
