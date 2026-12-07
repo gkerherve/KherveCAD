@@ -844,6 +844,25 @@ def _remember(nodes):
             _SOLVED[(node.id, path)] = v
 
 
+def _move_fixes(cont, good, held, edited=()):
+    """A Fixed point the user MOVED (its x / y typed in Properties) is
+    fixed where it now is, as SolidWorks moves the Fix: it used to snap
+    straight back, so a circle's X could not be changed (2026-12-07)."""
+    moved = {nid for nid, _path in held}
+    for row in good:
+        if row["kind"] != "fix":
+            continue
+        try:
+            node, name = entity(cont, row["refs"][0])
+        except Exception:
+            continue
+        if node.id in moved or node.id in set(edited or ()):
+            try:
+                row["at"] = list(_point(node, name, {}))
+            except Exception:
+                pass
+
+
 def refresh(model, edited=()):
     """Re-solve every constrained container; the *edited* node ids
     weigh most, so the rest follows them. Rows that no longer name
@@ -871,8 +890,10 @@ def refresh(model, edited=()):
                     cont.params.pop(KEY, None)
                     continue
             nodes = _nodes_of(cont, good)
+            held = _changed_vars(nodes)
+            _move_fixes(cont, good, held, edited)
             report = solve(cont, good, prefer=set(edited), env=env,
-                           dof=False, held=_changed_vars(nodes))
+                           dof=False, held=held)
             _remember(nodes)
             out[cont.id] = report
             update_driven(cont)

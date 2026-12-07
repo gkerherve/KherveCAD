@@ -111,3 +111,17 @@ def test_a_click_on_empty_space_unselects(win):
     QTest.mouseClick(win.view3d, Qt.LeftButton, pos=QPoint(3, 3))
     QApplication.processEvents()
     assert not tree.selected_nodes()
+
+
+def test_a_typed_x_moves_a_fixed_circle(win):
+    m = win.model
+    g = m.add_node("union", {}, parent=m.root, name="Sketch")
+    c = m.add_node("circle", {"x": 0.4229, "y": 0, "radius": 17.5},
+                   parent=g)
+    g.params["constraints"] = [
+        {"kind": "radius", "refs": ["0.o"], "value": 17.5},
+        {"kind": "fix", "refs": ["0.c"], "at": [0.4229, 0]}]
+    QApplication.processEvents()
+    m.set_param(c, "x", 0)
+    QApplication.processEvents()
+    assert abs(float(c.params["x"])) < 1e-6
