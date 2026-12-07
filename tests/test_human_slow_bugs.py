@@ -125,3 +125,17 @@ def test_a_typed_x_moves_a_fixed_circle(win):
     m.set_param(c, "x", 0)
     QApplication.processEvents()
     assert abs(float(c.params["x"])) < 1e-6
+
+
+def test_a_boss_on_a_face_in_main_joins_the_part(win):
+    m = win.model
+    part = m.add_node("component", {}, parent=m.root, name="Plate")
+    m.add_node("cube", {"width": 40, "depth": 40, "height": 10},
+               parent=part)
+    group = m.add_node("union", {"z": 10}, parent=m.root,
+                       name="Sketch on Plate")
+    group.params[cut_feature.KEY] = "extruded_boss"
+    m.add_node("circle", {"x": 20, "y": 20, "radius": 5}, parent=group)
+    QApplication.processEvents()
+    cut_feature.apply(m, group, part, "extruded_boss")
+    assert group.parent is part

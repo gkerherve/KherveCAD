@@ -126,6 +126,7 @@ def apply(model, group, part, kind):
         from . import face_sketch
         if group.params.get(face_sketch.KEY):
             group.name = "Boss sketch"   # (never a loose sketch's Object)
+        _join_boss(model, group, part)
         model.node_changed.emit(tool)
         return tool
     if op == "linear_extrude":
@@ -224,6 +225,33 @@ def _end_section(model, group, shape):
     back.add(copy)
     model.structure_changed.emit()
     return there
+
+
+_PLACEMENT = ("x", "y", "z", "rx", "ry", "rz")
+
+
+def _join_boss(model, group, part):
+    """A boss sketched on a face in MAIN landed beside the part's Object
+    — a second body, not joined (2026-12-07, the hex plate's hub on the
+    cavity floor). It goes INTO the part's Object when that Object sits
+    at its own origin (same frame)."""
+    if part is None or group.parent is None or \
+            group.parent is not model.root:
+        return
+    top = part
+    while top.parent is not None and top.parent is not model.root:
+        top = top.parent
+    if top is group or top.parent is not model.root:
+        return
+    def placed(k):
+        try:
+            return float(top.params.get(k, 0) or 0) != 0
+        except (TypeError, ValueError):
+            return True                   # an expression: assume placed
+    # only an Object is a body of its own in Main (loose features there
+    # are joined by the document's own union)
+    if top.type == "component" and not any(placed(k) for k in _PLACEMENT):
+        model.move_node(group, top, len(top.children))
 
 
 def _inside(node, scope):
