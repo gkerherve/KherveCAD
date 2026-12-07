@@ -52,6 +52,8 @@ _version_file = os.path.join(_ROOT, "khervecad", "VERSION")
 if os.path.isfile(_version_file):
     datas.append((_version_file, "khervecad"))
 
+# The start-up picture (splash.py): khervecad/splash.jpg.
+datas.append((os.path.join(_ROOT, "khervecad", "splash.jpg"), "khervecad"))
 # The User Guide's screenshots (packaging/make_help_screenshots.py).
 # userguide.py finds them beside itself, as khervecad/help/*.png.
 _help_dir = os.path.join(_ROOT, "khervecad", "help")
