@@ -71,3 +71,24 @@ def test_nested_circles_still_extrude_at_once(win):
     cut_feature.finish(win, group)
     QApplication.processEvents()
     assert _extrudes(m.root)
+
+
+def test_escape_in_a_text_box_keeps_the_tool(win):
+    """Esc after typing a depth in Properties left the box AND cancelled
+    the extrude, so the typed depth was lost."""
+    from PyQt5.QtWidgets import QLineEdit
+    from khervecad import stop_tool
+    box = QLineEdit(win)
+    win.show()
+    box.setFocus()
+    QApplication.processEvents()
+    called = []
+    win.view3d.edit_tool = type("T", (), {"auto": False})()
+    real = stop_tool.stop
+    stop_tool.stop = lambda w: called.append(1) or True
+    try:
+        stop_tool.escape(win)
+    finally:
+        stop_tool.stop = real
+        win.view3d.edit_tool = None
+    assert not called and not box.hasFocus()

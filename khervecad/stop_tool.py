@@ -109,6 +109,16 @@ def escape(window):
     """Esc: stop the tool running; with none, unselect everything
     (2026-11-01, the user: a part selected in the tree, Esc should clear
     the selection)."""
+    # Esc in a text box (a depth typed in Properties) leaves the box,
+    # nothing more (2026-12-07, by mouse: it cancelled the extrude and
+    # the typed depth went with it)
+    from PyQt5.QtWidgets import (QAbstractSpinBox, QApplication,
+                                 QLineEdit, QPlainTextEdit, QTextEdit)
+    focus = QApplication.focusWidget()
+    if isinstance(focus, (QLineEdit, QAbstractSpinBox, QTextEdit,
+                          QPlainTextEdit)) and focus.window() is window:
+        focus.clearFocus()
+        return False
     # an extrude's arrow belongs to the selection: it goes with it
     tool = getattr(window.view3d, "edit_tool", None)
     follows = bool(getattr(tool, "auto", False))
