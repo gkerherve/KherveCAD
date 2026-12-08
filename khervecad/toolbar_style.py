@@ -264,6 +264,10 @@ def _fill_quick(win, bar):
     win._vibe_keep = set(bar.actions())
     win._quick_spacer = bar.addWidget(spacer)
     win._vibe_keep.add(win._quick_spacer)
+    from . import feedback               # one front for the Kherve apps
+    for act in feedback.actions(win):
+        bar.addAction(act)
+        win._vibe_keep.add(act)
     from . import options_dialog
     bar.addAction(options_dialog.action(win))     # SolidWorks' gear
     win._vibe_keep.add(options_dialog.action(win))

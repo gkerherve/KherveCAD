@@ -783,6 +783,10 @@ class MainWindow(QMainWindow):
         self.updater = Updater(self)
         self.updater.add_menu_actions(help_menu)
         help_menu.addSeparator()
+        from . import feedback
+        for act in feedback.actions(self):
+            help_menu.addAction(act)
+        help_menu.addSeparator()
         help_menu.addAction(self.tr("&About"), self._about)
 
     def _build_language_menu(self, edit_menu):
