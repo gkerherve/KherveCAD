@@ -28,6 +28,11 @@ never a modelling error:
 - 26-WC-036 dog drive coupling: reading right, but the mass was taken
   from the FACETED preview (9146 g; answer 9152, true-circle hand
   estimate 9150.7). Step 5.4 now demands true-circle mass.
+- 26-WF-01 snow globe: the globe's Ø52 neck is OPEN at the bottom (a
+  ring, Ø46 hole) — I closed it with a 3 mm floor, +5.1 g (173.0 for
+  167.9). In a section, a bottom drawn only as two short hatched
+  stubs at the sides is OPEN; a closed floor is hatched all across.
+  Never assume a floor or lid that no hatch shows.
 
 So the procedure below exists to make reading complete and checkable.
 Do every step; do not skip one to be faster.
