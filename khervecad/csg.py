@@ -92,8 +92,47 @@ def to_manifold(rows, palette):
         return None
     pieces = solid.decompose()
     if len(pieces) > 1:
-        solid = _m.Manifold.batch_boolean(pieces, _m.OpType.Add)
+        solid = _m.Manifold.batch_boolean(_with_cavities(pieces),
+                                          _m.OpType.Add)
     return solid
+
+
+def _with_cavities(pieces):
+    """The pieces to unite, each CAVITY (an inward shell: negative
+    volume) kept with the smallest solid round it. Unioned as a piece of
+    its own, a hollow globe's inside wall filled the globe (2026-12-10:
+    a 3 mm ABS shell weighed as a solid ball)."""
+    solids = [p for p in pieces if p.volume() > 0]
+    holes = [p for p in pieces if p.volume() <= 0]
+    if not holes or not solids:
+        return pieces
+    groups = [[s] for s in solids]
+
+    def inside(inner, outer):
+        a, b = inner.bounding_box(), outer.bounding_box()
+        return all(b[i] <= a[i] for i in range(3)) and \
+            all(a[i] <= b[i] for i in range(3, 6))
+
+    for h in holes:
+        around = [i for i, s in enumerate(solids) if inside(h, s)]
+        if around:
+            i = min(around, key=lambda i: solids[i].volume())
+            groups[i].append(h)
+    out = []
+    for g in groups:
+        body = g[0]
+        for h in g[1:]:
+            body = body - _outward(h)
+        out.append(body)
+    return out
+
+
+def _outward(hole):
+    """A cavity shell as the solid it encloses (triangles reversed)."""
+    mesh = hole.to_mesh64()
+    mesh.tri_verts = np.ascontiguousarray(
+        np.asarray(mesh.tri_verts)[:, ::-1])
+    return _m.Manifold(mesh)
 
 
 def to_rows(solid, palette):
