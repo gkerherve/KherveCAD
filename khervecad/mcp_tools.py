@@ -3633,6 +3633,13 @@ class McpToolExecutor:
             limit=int(params.get("max_features")
                       or feature_mass.MAX_FEATURES))
 
+    def _t_mouse_script(self, params) -> dict:
+        from . import mouse_script
+        try:
+            return mouse_script.mcp_mouse(self, params)
+        except mouse_script.ScriptError as exc:
+            raise ToolError(str(exc))
+
     def _t_compare_drawing(self, params) -> dict:
         from . import drawing_overlay
         try:

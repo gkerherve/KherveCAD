@@ -1,0 +1,762 @@
+# KherveCAD — a parametric CAD GUI on OpenSCAD.
+# Copyright (C) 2026 the KherveCAD authors. GPL-3.0-or-later; see LICENSE.
+"""Mouse scripts: a list of clicks played in the live window.
+
+An assistant building a part "like a person" used to drive the screen
+from outside: a screenshot, a decision, one click, another screenshot —
+half a minute a click, and a Rotate that took four tries. A mouse script
+is the same clicks sent from INSIDE the app, a whole feature in one
+call: the pointer glides to the Sketch tab, presses Sketch, clicks the
+Top plane, draws the circle, types the dimension, opens Extruded Boss,
+types the depth and presses OK — while the user watches.
+
+They are REAL Qt mouse and key events on the real buttons, views and
+tool windows (the tutorial films are made the same way), so what works
+here works by hand and a click that does nothing is an app bug, named
+in the answer. Nothing is done behind the interface: no model call, no
+MCP edit.
+
+A step is ``{"do": ..., ...}``:
+
+- tab      {name}                      a ribbon (or browser) tab
+- press    {button}                    a tool button, by key or by name
+- click    {in: "3d", world: [x,y,z]}  a point of the model
+           {in: "3d", plane: "Top"}    a main plane while they are shown
+           {in: "3d", px: [x, y]}      a pixel of the 3D view
+           {in: "sketch", at: [x, y]}  a point of the 2D sketch (mm)
+           + double / right / shift / ctrl
+- drag     {in, from, to}              the same points, button held
+- values   {list: ["88", "50"]}        typed into the next value boxes
+- type     {field, text}               a number of the open tool window
+- choose   {field, text}               a drop-down of the tool window
+- check    {field, on}                 a tick box of the tool window
+- box      {name}                      a selection box of the tool window
+- ok / cancel                          the open tool window's button
+- tree     {node_id | name}            a row of the tree
+- key      {key}                       Escape, Enter, Delete, a letter…
+- answer   {button}                    how to answer the next question
+- frame    {rect: [x, y, w, h]}        show that part of the 2D sketch
+- fit                                  Zoom to fit, in the 3D view
+- wait     {seconds}
+
+``describe`` says what is on screen now — tabs, buttons, tool windows,
+their fields — which is what a script is written from.
+"""
+
+import math
+import zlib
+
+from PyQt5.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer
+from PyQt5.QtGui import QColor, QMouseEvent, QPainter, QPen
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import (QAbstractButton, QAction, QApplication,
+                             QCheckBox, QComboBox, QDialog, QDoubleSpinBox,
+                             QLineEdit, QMessageBox, QPushButton, QSpinBox,
+                             QTabBar, QToolButton, QWidget)
+
+#: seconds, at speed 1
+GLIDE = 0.45
+PAUSE = 0.30
+MAX_STEPS = 200
+PLANES = {"top": "Top (XY)", "front": "Front (XZ)", "right": "Side (YZ)",
+          "side": "Side (YZ)"}
+_KEYS = {"escape": Qt.Key_Escape, "esc": Qt.Key_Escape,
+         "enter": Qt.Key_Return, "return": Qt.Key_Return,
+         "delete": Qt.Key_Delete, "backspace": Qt.Key_Backspace,
+         "tab": Qt.Key_Tab, "space": Qt.Key_Space, "up": Qt.Key_Up,
+         "down": Qt.Key_Down, "left": Qt.Key_Left, "right": Qt.Key_Right,
+         "pageup": Qt.Key_PageUp, "pagedown": Qt.Key_PageDown,
+         "home": Qt.Key_Home, "end": Qt.Key_End, "f5": Qt.Key_F5}
+
+
+class ScriptError(Exception):
+    pass
+
+
+def _plain(text):
+    return str(text or "").replace("&", "").replace("…", "") \
+        .replace("...", "").strip().lower()
+
+
+class _Pointer(QWidget):
+    """The drawn pointer over the window, so the clicks can be watched."""
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_NoSystemBackground)
+        self.pos_ = QPoint(win.width() // 2, win.height() // 2)
+        self.ring = 0.0
+        self.setGeometry(win.rect())
+        self.show()
+        self.raise_()
+
+    def paintEvent(self, _event):
+        from .tutorial_video import pointer_path
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        if self.ring > 0.0:
+            r = 6 + 22 * (1.0 - self.ring)
+            p.setPen(QPen(QColor(255, 140, 0, int(230 * self.ring)), 3))
+            p.drawEllipse(QPointF(self.pos_), r, r)
+        p.translate(self.pos_)
+        p.setPen(QPen(QColor(255, 255, 255), 1.6))
+        p.setBrush(QColor(20, 20, 20))
+        p.drawPath(pointer_path())
+
+
+class Player:
+    def __init__(self, win, speed=1.0, show_pointer=True):
+        self.win = win
+        self.speed = max(0.0, float(speed))
+        self.values, self.answers = [], []
+        self.notes, self.errors = [], []
+        self._handled = None
+        self.pointer = _Pointer(win) if show_pointer else None
+        self.pos = QPoint(win.width() // 2, win.height() // 2)
+        self.timer = QTimer(win)
+        self.timer.setInterval(60)
+        self.timer.timeout.connect(self._watch)
+
+    # ------------------------------------------------------------ timing
+    def wait(self, seconds):
+        ms = int(1000 * seconds / self.speed) if self.speed else 0
+        if ms > 0:
+            QTest.qWait(ms)
+        else:
+            QApplication.processEvents()
+
+    def _show(self):
+        if self.pointer is not None:
+            self.pointer.pos_ = QPoint(self.pos)
+            self.pointer.setGeometry(self.win.rect())
+            self.pointer.raise_()
+            self.pointer.update()
+
+    def close(self):
+        self.timer.stop()
+        if self.pointer is not None:
+            self.pointer.hide()
+            self.pointer.deleteLater()
+            self.pointer = None
+
+    # ----------------------------------------------- questions that block
+    def _watch(self):
+        """A value box or a question opened by a click runs its own event
+        loop: the click would never return. Answer it from here."""
+        try:
+            w = QApplication.activePopupWidget() \
+                or QApplication.activeModalWidget()
+            if not isinstance(w, QDialog) or w is self._handled:
+                return
+            self._handled = w
+            edit = w.findChild(QLineEdit)
+            if isinstance(w, QMessageBox) or edit is None:
+                self._answer(w)
+                return
+            if self.values:
+                value = str(self.values.pop(0))
+                edit.selectAll()
+                QTest.keyClicks(edit, value)
+                self.notes.append(f"typed {value}")
+            else:
+                self.notes.append(
+                    f"kept the value shown ({edit.text()}): no value was "
+                    "queued — add a `values` step before this click")
+            QTest.qWait(int(250 / self.speed) if self.speed else 0)
+            QTest.keyClick(edit, Qt.Key_Return)
+        except Exception as exc:                 # never out of a Qt slot
+            self.errors.append(f"while answering a box: {exc}")
+
+    def _answer(self, dialog):
+        title = dialog.windowTitle() or type(dialog).__name__
+        text = dialog.text() if isinstance(dialog, QMessageBox) else ""
+        buttons = [b for b in dialog.findChildren(QAbstractButton)
+                   if b.isVisible() and _plain(b.text())]
+        if self.answers:
+            want = _plain(self.answers.pop(0))
+            for b in buttons:
+                if _plain(b.text()) == want:
+                    self.notes.append(f"answered '{title}' with "
+                                      f"{b.text().replace('&', '')}")
+                    b.click()
+                    return
+        self.notes.append(
+            f"a question opened and was cancelled: '{title}' {text!r} "
+            f"(buttons: {[b.text().replace('&', '') for b in buttons]}) — "
+            "queue an `answer` step before the click that opens it")
+        dialog.reject()
+
+    # ------------------------------------------------------------- mouse
+    def _to_win(self, widget, point):
+        return widget.mapTo(self.win, QPoint(point)) \
+            if widget is not self.win and widget.window() is self.win \
+            else self.win.mapFromGlobal(widget.mapToGlobal(QPoint(point)))
+
+    def _send_move(self, widget, local, buttons=Qt.NoButton,
+                   mods=Qt.NoModifier):
+        QApplication.sendEvent(widget, QMouseEvent(
+            QEvent.MouseMove, QPointF(local), Qt.NoButton, buttons, mods))
+
+    def glide(self, widget, point, buttons=Qt.NoButton, mods=Qt.NoModifier):
+        target = self._to_win(widget, point)
+        a = QPointF(self.pos)
+        d = math.hypot(target.x() - a.x(), target.y() - a.y())
+        seconds = min(GLIDE, 0.12 + d / 2500.0)
+        n = max(1, int(seconds * 50 / self.speed)) if self.speed else 1
+        for i in range(1, n + 1):
+            s = i / float(n)
+            e = s * s * (3 - 2 * s)
+            self.pos = QPoint(int(round(a.x() + (target.x() - a.x()) * e)),
+                              int(round(a.y() + (target.y() - a.y()) * e)))
+            self._show()
+            if buttons != Qt.NoButton or i == n:
+                local = QPointF(point) if i == n else QPointF(
+                    widget.mapFromGlobal(self.win.mapToGlobal(self.pos)))
+                self._send_move(widget, local, buttons, mods)
+            if self.speed:
+                QTest.qWait(20)
+        self.pos = target
+        self._show()
+
+    def click(self, widget, point=None, button=Qt.LeftButton,
+              mods=Qt.NoModifier, double=False):
+        if not widget.isVisible():
+            raise ScriptError("that is not on screen now")
+        if point is None:
+            point = widget.rect().center()
+        point = QPoint(point)
+        self.glide(widget, point, mods=mods)
+        if self.pointer is not None:
+            self.pointer.ring = 1.0
+            self._show()
+        self._handled = None
+        if double:
+            QTest.mouseDClick(widget, button, mods, point)
+        else:
+            QTest.mouseClick(widget, button, mods, point)
+        if self.pointer is not None:
+            self.pointer.ring = 0.0
+        self.wait(PAUSE)
+        self._show()
+
+    def drag(self, widget, a, b, mods=Qt.NoModifier):
+        if not widget.isVisible():
+            raise ScriptError("that is not on screen now")
+        a, b = QPoint(a), QPoint(b)
+        self.glide(widget, a, mods=mods)
+        self._handled = None
+        QTest.mousePress(widget, Qt.LeftButton, mods, a)
+        self.glide(widget, b, buttons=Qt.LeftButton, mods=mods)
+        QTest.mouseRelease(widget, Qt.LeftButton, mods, b)
+        self.wait(PAUSE)
+
+    # ----------------------------------------------------------- targets
+    def _action(self, name):
+        want = _plain(name)
+        acts = self.win.findChildren(QAction)
+        for a in acts:
+            if isinstance(a.data(), str) and a.data() == name:
+                return a
+        for a in acts:
+            if _plain(a.text()) == want and (a.isVisible()):
+                return a
+        return None
+
+    def _button_for(self, action):
+        for b in self.win.findChildren(QToolButton):
+            if b.isVisible() and b.defaultAction() is action:
+                return b
+        return None
+
+    def press(self, name):
+        """A button, by its action key or by the words on it."""
+        want = _plain(name)
+        action = self._action(name)
+        if action is not None:
+            button = self._button_for(action)
+            if button is not None:
+                if not button.isEnabled():
+                    raise ScriptError(f"'{name}' is greyed out now")
+                self.click(button)
+                return "clicked"
+        for b in self._buttons():
+            if _plain(b.text()) == want or _plain(b.toolTip()) == want \
+                    or _plain(b.objectName()) == want:
+                if not b.isEnabled():
+                    raise ScriptError(f"'{name}' is greyed out now")
+                self.click(b)
+                return "clicked"
+        if action is not None:
+            raise ScriptError(
+                f"'{name}' has no button on screen now: open the ribbon "
+                "tab that holds it first (a `tab` step) — describe lists "
+                "the tabs and the buttons in view")
+        raise ScriptError(f"no button called '{name}' — describe lists "
+                          "the buttons in view")
+
+    def _buttons(self):
+        out = []
+        for top in QApplication.topLevelWidgets():
+            if not top.isVisible():
+                continue
+            for b in top.findChildren(QAbstractButton):
+                if b.isVisible() and b.window().isVisible():
+                    out.append(b)
+        return out
+
+    def tab(self, name):
+        want = _plain(name)
+        for bar in self.win.findChildren(QTabBar):
+            if not bar.isVisible():
+                continue
+            for i in range(bar.count()):
+                if _plain(bar.tabText(i)) == want \
+                        or _plain(bar.tabToolTip(i)) == want:
+                    self.click(bar, bar.tabRect(i).center())
+                    return
+        raise ScriptError(f"no tab called '{name}'")
+
+    def panel(self):
+        from .tool_panel import ToolPanel
+        found = [p for p in self.win.findChildren(ToolPanel)
+                 if p.isVisible()]
+        if not found:
+            raise ScriptError("no tool window is open")
+        return found[-1]
+
+    def _field(self, key):
+        panel = self.panel()
+        if key in panel.fields:
+            return panel.fields[key]
+        want = _plain(key)
+        for k, (label, widget) in panel._rows.items():
+            if _plain(k) == want or _plain(label.text()) == want:
+                return widget
+        raise ScriptError(f"the tool window has no field '{key}' "
+                          f"(it has {sorted(panel.fields)})")
+
+    def view(self, where):
+        where = str(where or "3d").lower()
+        if where in ("3d", "model"):
+            return self.win.view3d
+        if where in ("sketch", "2d"):
+            view = self.win.view2d
+            if not view.isVisible():
+                raise ScriptError(
+                    "the 2D sketch is not on screen: the sketch is open "
+                    "in the 3D view — click with in: '3d' and world "
+                    "points")
+            return view.viewport()
+        raise ScriptError("in must be '3d' or 'sketch'")
+
+    def point(self, step, key=None):
+        """(widget, QPoint) of a click / drag end."""
+        where = str(step.get("in") or "3d").lower()
+        widget = self.view(where)
+        spot = step.get(key) if key else None
+        if where in ("sketch", "2d"):
+            xy = spot if spot is not None else step.get("at")
+            if xy is None or len(xy) != 2:
+                raise ScriptError("a sketch click needs at: [x, y]")
+            return widget, self.win.view2d.mapFromScene(
+                QPointF(float(xy[0]), float(xy[1])))
+        v3 = self.win.view3d
+        if not v3.isVisible():
+            raise ScriptError("the 3D view is not on screen (a 2D sketch "
+                              "is open: click with in: 'sketch')")
+        if spot is None:
+            if step.get("plane"):
+                return widget, self._plane_point(step["plane"])
+            spot = step.get("world") or step.get("px")
+            if step.get("px") is not None and step.get("world") is None:
+                return widget, QPoint(int(spot[0]), int(spot[1]))
+        if spot is None or len(spot) not in (2, 3):
+            raise ScriptError("a 3D click needs world: [x, y, z], "
+                              "plane: 'Top' or px: [x, y]")
+        if len(spot) == 2:
+            return widget, QPoint(int(spot[0]), int(spot[1]))
+        q = v3._project(*v3._camera(), tuple(float(c) for c in spot))
+        p = QPoint(int(round(q[0])), int(round(q[1])))
+        if not v3.rect().contains(p):
+            raise ScriptError(f"{list(spot)} is outside the 3D view: "
+                              "a `fit` step first")
+        return widget, p
+
+    def _plane_point(self, name):
+        from . import plane_pick
+        want = PLANES.get(_plain(name).split()[0], name)
+        state = getattr(self.win, "_plane_pick", None) or {}
+        if not state.get("polys"):
+            raise ScriptError("the main planes are not offered now: "
+                              "press Sketch (or the tool that asks for a "
+                              "plane) first")
+        v3 = self.win.view3d
+        for gy in range(12, v3.height() - 12, 14):
+            for gx in range(12, v3.width() - 12, 14):
+                if plane_pick.hit(self.win, QPoint(gx, gy)) == want:
+                    return QPoint(gx, gy)
+        raise ScriptError(f"the {name} plane is not clickable in this "
+                          "view (seen edge-on, or hidden by another)")
+
+    # -------------------------------------------------------------- steps
+    def run_step(self, step):
+        do = str(step.get("do") or "").lower()
+        mods = Qt.NoModifier
+        if step.get("shift"):
+            mods |= Qt.ShiftModifier
+        if step.get("ctrl"):
+            mods |= Qt.ControlModifier
+        if step.get("alt"):
+            mods |= Qt.AltModifier
+        if do == "tab":
+            self.tab(step["name"])
+        elif do == "press":
+            return self.press(step.get("button") or step.get("name"))
+        elif do == "click":
+            widget, p = self.point(step)
+            self.click(widget, p, mods=mods,
+                       button=Qt.RightButton if step.get("right")
+                       else Qt.LeftButton, double=bool(step.get("double")))
+        elif do == "drag":
+            widget, a = self.point(step, "from")
+            _w, b = self.point(step, "to")
+            self.drag(widget, a, b, mods)
+        elif do == "values":
+            self.values.extend(str(v) for v in step.get("list") or [])
+        elif do == "answer":
+            self.answers.append(str(step.get("button") or ""))
+        elif do == "type":
+            self._type(step)
+        elif do == "choose":
+            combo = self._field(step["field"])
+            if not isinstance(combo, QComboBox):
+                raise ScriptError(f"'{step['field']}' is not a drop-down")
+            want = _plain(step.get("text"))
+            i = next((i for i in range(combo.count())
+                      if _plain(combo.itemText(i)) == want
+                      or _plain(combo.itemData(i)) == want), -1)
+            if i < 0:
+                raise ScriptError(
+                    f"'{step['field']}' has no '{step.get('text')}' "
+                    f"(it has {[combo.itemText(i) for i in range(combo.count())]})")
+            self.click(combo)
+            combo.hidePopup()
+            combo.setCurrentIndex(i)
+            self.wait(PAUSE)
+        elif do == "check":
+            box = self._field(step["field"])
+            if not isinstance(box, QCheckBox):
+                raise ScriptError(f"'{step['field']}' is not a tick box")
+            if box.isChecked() != bool(step.get("on", True)):
+                self.click(box, QPoint(9, box.height() // 2))
+        elif do == "box":
+            panel = self.panel()
+            name = step.get("name")
+            if name not in panel.boxes:
+                raise ScriptError(f"the tool window has no box '{name}' "
+                                  f"(it has {sorted(panel.boxes)})")
+            self.click(panel.boxes[name])
+        elif do in ("ok", "cancel"):
+            panel = self.panel()
+            button = panel.ok if do == "ok" else panel.cancel
+            if not button.isEnabled():
+                raise ScriptError("the tool window's OK is greyed out: it "
+                                  "is still missing something")
+            self.click(button)
+        elif do == "tree":
+            self._tree(step)
+        elif do == "key":
+            self._key(step, mods)
+        elif do == "frame":
+            x, y, w, h = (float(c) for c in step["rect"])
+            self.win.view2d.frame_rect(QRectF(x, y, w, h))
+            self.wait(PAUSE)
+        elif do == "fit":
+            bar = getattr(self.win.view3d, "nav_bar", None)
+            button = getattr(bar, "buttons", {}).get("fit") if bar else None
+            if button is not None and button.isVisible():
+                self.click(button)
+            else:
+                self.win.view3d.fit()
+            self.wait(PAUSE)
+        elif do == "wait":
+            self.wait(float(step.get("seconds", 0.5)))
+        else:
+            raise ScriptError(f"unknown step '{do}'")
+        return None
+
+    def _type(self, step):
+        text = str(step.get("text", ""))
+        if step.get("field") is None:
+            widget = QApplication.focusWidget()
+            if widget is None:
+                raise ScriptError("nothing has the keyboard: give `field`")
+            QTest.keyClicks(widget, text)
+            if step.get("enter", True):
+                QTest.keyClick(widget, Qt.Key_Return)
+            self.wait(PAUSE)
+            return
+        field = self._field(step["field"])
+        if not isinstance(field, (QDoubleSpinBox, QSpinBox, QLineEdit)):
+            raise ScriptError(f"'{step['field']}' is not typed into: use "
+                              "choose or check")
+        edit = field.lineEdit() if hasattr(field, "lineEdit") else field
+        if not field.isEnabled():
+            raise ScriptError(f"'{step['field']}' is greyed out now")
+        self.click(edit)
+        edit.selectAll()
+        for ch in text:
+            QTest.keyClicks(edit, ch)
+            if self.speed:
+                QTest.qWait(int(40 / self.speed))
+        QTest.keyClick(edit, Qt.Key_Return)
+        self.wait(PAUSE)
+
+    def _tree(self, step):
+        tree = self.win.builder.active_tree()
+        node = None
+        if step.get("node_id") is not None:
+            node = next((n for n in self.win.model.root.walk()
+                         if n.id == int(step["node_id"])), None)
+        elif step.get("name"):
+            want = _plain(step["name"])
+            node = next((n for n in self.win.model.root.walk()
+                         if _plain(n.name) == want), None)
+        item = tree._item_of(node) if node is not None else None
+        if item is None and step.get("name"):
+            want = _plain(step["name"])      # a row that is no node
+            stack = [tree.invisibleRootItem()]
+            while stack and item is None:
+                it = stack.pop()
+                for i in range(it.childCount()):
+                    child = it.child(i)
+                    if _plain(child.text(0)).startswith(want):
+                        item = child
+                        break
+                    stack.append(child)
+        if item is None:
+            raise ScriptError("no such row in the tree")
+        tree.scrollToItem(item)
+        rect = tree.visualItemRect(item)
+        self.click(tree.viewport(),
+                   QPoint(rect.left() + 30, rect.center().y()),
+                   double=bool(step.get("double")),
+                   button=Qt.RightButton if step.get("right")
+                   else Qt.LeftButton,
+                   mods=Qt.ControlModifier if step.get("ctrl")
+                   else Qt.NoModifier)
+
+    def _key(self, step, mods):
+        name = str(step.get("key") or "")
+        key = _KEYS.get(name.lower())
+        where = str(step.get("in") or "").lower()
+        if where in ("3d", "sketch", "2d"):
+            widget = self.view(where)
+        else:
+            widget = QApplication.focusWidget() or (
+                self.win.view3d if self.win.view3d.isVisible()
+                else self.win.view2d.viewport())
+        if key is not None:
+            QTest.keyClick(widget, key, mods)
+        elif len(name) == 1:
+            QTest.keyClick(widget, name, mods)
+        else:
+            raise ScriptError(f"unknown key '{name}'")
+        self.wait(PAUSE)
+
+
+# ------------------------------------------------------------ what is there
+def _signature(win):
+    """What a step may change, to say whether it did anything."""
+    from .tool_panel import ToolPanel
+    try:
+        code = zlib.crc32(win.model.to_scad().encode("utf-8"))
+    except Exception:
+        code = 0
+    tree = win.builder.active_tree()
+    panels = tuple(p.title.text() for p in win.findChildren(ToolPanel)
+                   if p.isVisible())
+    checked = tuple(sorted(str(a.data()) for a in win.findChildren(QAction)
+                           if a.isCheckable() and a.isChecked()
+                           and isinstance(a.data(), str)))
+    scene = win.view2d.scene()
+    tabs = tuple(b.currentIndex() for b in win.findChildren(QTabBar)
+                 if b.isVisible())
+    return (code, tabs, tuple(n.id for n in tree.selected_nodes()), panels,
+            checked, len(scene.items()) if scene is not None else 0,
+            win.view2d.isVisible(), win.view3d.isVisible(),
+            bool((getattr(win, "_plane_pick", None) or {}).get("polys")))
+
+
+def describe(win):
+    """What is on screen: what a script can press, click and type."""
+    from . import sketch_mode
+    from .tool_panel import ToolPanel
+    tabs = []
+    for bar in win.findChildren(QTabBar):
+        if bar.isVisible() and bar.count():
+            tabs.append({"tabs": [bar.tabText(i).replace("&", "")
+                                  for i in range(bar.count())],
+                         "current": bar.tabText(bar.currentIndex())
+                         .replace("&", "")})
+    buttons, seen = [], set()
+    for b in win.findChildren(QToolButton):
+        act = b.defaultAction()
+        if not b.isVisible() or act is None:
+            continue
+        key = act.data() if isinstance(act.data(), str) else None
+        name = act.text().replace("&", "")
+        ident = key or name
+        if not ident or ident in seen:
+            continue
+        seen.add(ident)
+        row = {"button": ident, "name": name}
+        if not b.isEnabled():
+            row["greyed"] = True
+        if act.isCheckable() and act.isChecked():
+            row["on"] = True
+        buttons.append(row)
+    panels = []
+    for p in win.findChildren(ToolPanel):
+        if not p.isVisible():
+            continue
+        fields = {}
+        for key, w in p.fields.items():
+            if not w.isVisible():
+                continue
+            if isinstance(w, QComboBox):
+                fields[key] = {"choose": [w.itemText(i)
+                                          for i in range(w.count())],
+                               "now": w.currentText()}
+            elif isinstance(w, QCheckBox):
+                fields[key] = {"check": w.isChecked()}
+            elif isinstance(w, (QDoubleSpinBox, QSpinBox)):
+                fields[key] = {"type": w.value()}
+            elif isinstance(w, QLineEdit):
+                fields[key] = {"type": w.text()}
+        panels.append({"title": p.title.text(), "fields": fields,
+                       "boxes": sorted(p.boxes),
+                       "ok_enabled": p.ok.isEnabled()})
+    dialogs = []
+    for top in QApplication.topLevelWidgets():
+        if isinstance(top, QDialog) and top.isVisible():
+            dialogs.append({
+                "title": top.windowTitle(),
+                "buttons": [b.text().replace("&", "")
+                            for b in top.findChildren(QPushButton)
+                            if b.isVisible() and b.text()]})
+    tree = win.builder.active_tree()
+    try:
+        sketching = bool(sketch_mode.active(win))
+    except Exception:
+        sketching = False
+    return {
+        "tabs": tabs, "buttons": buttons[:160], "tool_windows": panels,
+        "dialogs": dialogs, "sketch_mode": sketching,
+        "on_screen": {"3d": win.view3d.isVisible(),
+                      "sketch": win.view2d.isVisible()},
+        "planes_offered": bool((getattr(win, "_plane_pick", None)
+                                or {}).get("polys")),
+        "selected": [n.name for n in tree.selected_nodes()],
+    }
+
+
+def play(win, steps, speed=1.0, show_pointer=True, stop_on_error=True):
+    """Play *steps*; the log, one row a step, and whether all ran."""
+    import sys
+    if not isinstance(steps, list):
+        raise ScriptError("steps must be a list of {do: ...}")
+    if len(steps) > MAX_STEPS:
+        raise ScriptError(f"at most {MAX_STEPS} steps a call")
+    player = Player(win, speed, show_pointer)
+    log, done = [], True
+    old_hook = sys.excepthook
+
+    def hook(kind, value, tb):
+        player.errors.append(f"{kind.__name__}: {value}")
+        old_hook(kind, value, tb)
+    sys.excepthook = hook
+    player.timer.start()
+    try:
+        for i, step in enumerate(steps):
+            row = {"step": i + 1, "do": (step or {}).get("do")}
+            if not isinstance(step, dict):
+                row.update(ok=False, error="a step is {do: ...}")
+                log.append(row)
+                done = False
+                break
+            before = _signature(win)
+            player.notes, n_err = [], len(player.errors)
+            try:
+                how = player.run_step(step)
+                QApplication.processEvents()
+                row["ok"] = True
+                if how:
+                    row["how"] = how
+            except ScriptError as exc:
+                row.update(ok=False, error=str(exc))
+            except (KeyError, TypeError, ValueError) as exc:
+                row.update(ok=False, error=f"bad step: {exc!r}")
+            if player.notes:
+                row["notes"] = list(player.notes)
+            if len(player.errors) > n_err:
+                row["ok"] = False
+                row["app_error"] = player.errors[n_err:]
+            if row["ok"] and row["do"] in (
+                    "press", "click", "drag", "ok", "cancel", "tree",
+                    "type", "choose", "check", "tab", "key", "box"):
+                row["changed"] = _signature(win) != before
+                if step.get("expect") == "changed" and not row["changed"]:
+                    row.update(ok=False, error="nothing changed after "
+                               "this step (the click did nothing)")
+            log.append(row)
+            if not row["ok"]:
+                done = False
+                if stop_on_error:
+                    break
+        player.wait(0.4)
+    finally:
+        sys.excepthook = old_hook
+        player.close()
+    return log, done
+
+
+# ------------------------------------------------------------------- MCP
+def mcp_mouse(ex, params):
+    from .mcp_server import IMAGE_KEY
+    win = ex._w
+    steps = params.get("steps")
+    out = {}
+    if steps:
+        log, done = play(win, steps, float(params.get("speed", 1.0)),
+                         params.get("show_pointer", True),
+                         params.get("stop_on_error", True))
+        out["steps"] = log
+        out["completed"] = done
+        out["ran"] = len(log)
+        out["of"] = len(steps)
+        if not done:
+            out["stopped"] = (
+                f"Stopped at step {log[-1]['step']}: "
+                f"{log[-1].get('error') or log[-1].get('app_error')}. "
+                "The steps after it were not run. A click that does "
+                "nothing or an app_error is a KherveCAD bug to report, "
+                "not a reason to edit the model another way.")
+        idle = [r["step"] for r in log if r.get("changed") is False]
+        if idle:
+            out["no_change_seen"] = idle
+            out["no_change_note"] = (
+                "These steps changed nothing this tool can see (model, "
+                "selection, tool windows, buttons). Normal for the first "
+                "click of a two-click tool; otherwise look at the "
+                "picture — the click may have missed.")
+    out["screen"] = describe(win)
+    if params.get("picture", True):
+        QApplication.processEvents()
+        image = win.grab().toImage()
+        width = int(params.get("max_width") or 1300)
+        if image.width() > width:
+            image = image.scaledToWidth(width, Qt.SmoothTransformation)
+        out[IMAGE_KEY] = ex._png(image)
+    return out

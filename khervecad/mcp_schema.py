@@ -4349,6 +4349,57 @@ TOOLS = [
         }),
     },
     {
+        "name": "mouse_script",
+        "description": (
+            "Build BY MOUSE, fast: play a list of real mouse and keyboard "
+            "steps in the live window while the user watches — the "
+            "pointer goes to the ribbon tab, presses the tool, clicks the "
+            "plane or the model, draws, types each dimension, fills the "
+            "tool window and presses OK. A whole feature in ONE call "
+            "(about a second a click), where clicking through "
+            "screenshots takes minutes. They are the real buttons and "
+            "windows, nothing is done behind the interface: use it when "
+            "the user asks to build 'like a human', 'by mouse', 'click "
+            "the buttons', or for HUMAN SLOW mode. Call with no steps "
+            "first: `screen` lists the tabs, the buttons in view (use "
+            "`button` keys), open tool windows with their fields, and "
+            "what is on screen. Steps, each {do: ...}: "
+            "tab {name}; press {button}; "
+            "click {in: '3d', world: [x,y,z]} | {in: '3d', plane: "
+            "'Top'|'Front'|'Right'} | {in: '3d', px: [x,y]} | {in: "
+            "'sketch', at: [x,y]} (+ double, right, shift, ctrl); "
+            "drag {in, from, to}; values {list} = what to type into the "
+            "next value boxes (a Smart Dimension asks one after its "
+            "placing click); type {field, text}, choose {field, text}, "
+            "check {field, on}, box {name} = the open tool window's "
+            "rows; ok; cancel; tree {node_id | name} (+ double, right, "
+            "ctrl); key {key: Escape|Enter|Delete|a letter, in}; answer "
+            "{button} for the next question box; frame {rect: [x,y,w,h]} "
+            "of the 2D sketch; fit; wait {seconds}. A step may carry "
+            "expect: 'changed' to fail when the click did nothing. It "
+            "stops at the first step that fails and says why; the answer "
+            "has one row a step, `screen` as it is now and a picture of "
+            "the window. Check the result with the reading tools "
+            "(mass_properties, get_node_bounds, render_view). A step "
+            "that fails although it is right is an app bug: report it, "
+            "do not switch to editing tools."
+        ),
+        "input_schema": _obj({
+            "steps": {"type": "array", "items": {"type": "object"},
+                      "description": "The steps, in order; omit to only "
+                                     "describe the screen."},
+            "speed": {"type": "number",
+                      "description": "1 = a pace to watch (default); 2 "
+                                     "twice as fast; 0 = no pauses."},
+            "show_pointer": {"type": "boolean"},
+            "stop_on_error": {"type": "boolean"},
+            "picture": {"type": "boolean",
+                        "description": "Default true: the window as it "
+                                       "ends."},
+            "max_width": {"type": "number"},
+        }),
+    },
+    {
         "name": "compare_drawing",
         "description": (
             "Lay the MODEL's edges over ONE view of a drawing image and "

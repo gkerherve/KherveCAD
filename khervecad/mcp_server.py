@@ -162,6 +162,14 @@ and section view; mass_by_feature with tolerance_g lists what each \
 boss, cut, chamfer and fillet weighs and which ones outweigh the \
 tolerance — check those against the drawing first.
 
+BUILDING BY MOUSE: when the user wants to WATCH the part built like a \
+person would (\"by mouse\", \"click the buttons\", \"like a human\", \
+\"human slow\"), use mouse_script — never screenshots and outside \
+clicks. Call it with no steps to read the screen, then send one \
+feature per call: tab, press the tool, click the plane or face, draw, \
+`values` + Smart Dimension clicks, the tool window's fields, ok. Read \
+each answer's rows and picture before the next feature.
+
 The tree is the single source of truth:
 - Every node is one OpenSCAD statement. 2D shapes (rect, circle, \
 polygon, text, line), 3D primitives (cube, sphere, cylinder), \

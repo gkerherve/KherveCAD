@@ -6448,6 +6448,31 @@ into a new module and import.
                        selection highlight on close. MCP:
                        `mass_properties`, `check_printability`,
                        `check_interference` (read-only).
+  - `mouse_script.py` — **mouse scripts** (2026-12-10, the user: HUMAN
+                       SLOW mode by computer-use took half a minute a
+                       click; "can it be done in the MCP"). MCP
+                       `mouse_script` plays a list of steps as REAL Qt
+                       mouse / key events on the real buttons, views and
+                       tool windows (as tutorial_video.Recorder does, minus
+                       the film), a drawn pointer gliding over the window
+                       (`_Pointer`), `speed` 1 = a pace to watch. Steps:
+                       tab, press (action data key or name), click / drag
+                       (3D world point, main plane by name, pixel, 2D
+                       sketch mm), values, type / choose / check / box / ok
+                       / cancel on the open ToolPanel, tree, key, answer,
+                       frame, fit, wait. A value box or question a click
+                       opens runs its own event loop, so the click would
+                       never return: a 60 ms timer (`_watch`) types the
+                       next queued value (or the next `answer`), and
+                       CANCELS a question nobody queued an answer for,
+                       saying so. Each row says ok / changed (a signature
+                       of model, selection, tool windows, checked buttons,
+                       tabs) and Python errors raised by the click
+                       (`app_error`); it stops at the first failure. No
+                       steps = `describe` (tabs, buttons, tool windows and
+                       fields). Nothing is done behind the interface.
+                       tests/test_mouse_script.py builds a dimensioned boss
+                       and a cut on its face by script.
   - `feature_mass.py` / `feature_mass_ui.py` — **Mass by feature**
                        (2026-12-10, the user, after a day of Too Tall
                        Toby misses: the wheel was 50.6 g light and that

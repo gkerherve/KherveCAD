@@ -1,0 +1,127 @@
+# KherveCAD — GPL-3.0-or-later
+"""mouse_script: a feature built by a list of real clicks in the window
+(the pointer presses the buttons, draws, types the sizes, presses OK)."""
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("KHERVECAD_DISABLE_ENGINE", "1")
+
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication
+
+BOSS = [
+    {"do": "tab", "name": "Sketch"},
+    {"do": "press", "button": "create_sketch"},
+    {"do": "click", "in": "3d", "plane": "Top"},
+    {"do": "frame", "rect": [-70, -45, 140, 90]},
+    {"do": "press", "button": "rect_center"},
+    {"do": "click", "in": "sketch", "at": [0, 0]},
+    {"do": "click", "in": "sketch", "at": [44, 25]},
+    {"do": "values", "list": ["88", "50"]},
+    {"do": "press", "button": "con_dimension"},
+    {"do": "click", "in": "sketch", "at": [-20, 25]},
+    {"do": "click", "in": "sketch", "at": [-20, 36]},
+    {"do": "click", "in": "sketch", "at": [44, -10]},
+    {"do": "click", "in": "sketch", "at": [56, -10]},
+    {"do": "key", "key": "Escape", "in": "sketch"},
+    {"do": "tab", "name": "Features"},
+    {"do": "press", "button": "linear_extrude"},
+    {"do": "type", "field": "height", "text": "18"},
+    {"do": "ok"},
+    {"do": "fit"},
+]
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def setup(app):
+    from khervecad import toolbar_style
+    from khervecad.mainwindow import MainWindow
+    from khervecad.mcp_tools import McpToolExecutor
+    win = MainWindow()
+    win.resize(1600, 960)
+    toolbar_style.apply(win, "SolidWorks", remember=False)
+    win.show()
+    QTest.qWait(200)
+    yield win, McpToolExecutor(win)
+    win._dirty = False
+    win.close()
+
+
+def test_a_dimensioned_boss_is_built_by_clicks(setup):
+    _win, ex = setup
+    out = ex.execute("mouse_script", {"steps": BOSS, "speed": 0})
+    assert out["completed"], out.get("stopped")
+    assert out["ran"] == len(BOSS)
+    notes = [n for r in out["steps"] for n in r.get("notes", [])]
+    assert notes == ["typed 88", "typed 50"]
+    volume = ex.execute("mass_properties", {})["volume_mm3"]
+    assert volume == pytest.approx(88 * 50 * 18, rel=1e-6)
+    assert all(r["how"] == "clicked" for r in out["steps"]
+               if r["do"] == "press")
+
+
+def test_without_steps_it_describes_the_screen(setup):
+    _win, ex = setup
+    out = ex.execute("mouse_script", {})
+    tabs = [t for bar in out["screen"]["tabs"] for t in bar["tabs"]]
+    assert "Features" in tabs and "Sketch" in tabs
+    assert out["screen"]["on_screen"]["3d"]
+    assert "steps" not in out
+
+
+def test_the_tool_window_is_listed_once_open(setup):
+    _win, ex = setup
+    out = ex.execute("mouse_script", {"steps": BOSS[:-3], "speed": 0})
+    assert out["completed"], out.get("stopped")
+    windows = out["screen"]["tool_windows"]
+    assert windows and "height" in windows[0]["fields"]
+    done = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "type", "field": "height", "text": "30"}, {"do": "ok"}]})
+    assert done["completed"]
+    assert ex.execute("mass_properties", {})["volume_mm3"] == \
+        pytest.approx(88 * 50 * 30, rel=1e-6)
+
+
+def test_it_stops_at_a_step_that_cannot_be_done(setup):
+    _win, ex = setup
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "tab", "name": "Features"},
+        {"do": "press", "button": "no_such_tool"},
+        {"do": "tab", "name": "Sketch"}]})
+    assert not out["completed"] and out["ran"] == 2
+    assert "no button called" in out["steps"][1]["error"]
+    assert "step 2" in out["stopped"]
+
+
+def test_a_click_that_does_nothing_can_be_made_to_fail(setup):
+    _win, ex = setup
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "click", "in": "3d", "px": [200, 200],
+         "expect": "changed"}]})
+    assert not out["completed"]
+    assert "nothing changed" in out["steps"][0]["error"]
+
+
+def test_a_value_box_with_no_value_queued_does_not_hang(setup):
+    _win, ex = setup
+    steps = [s for s in BOSS[:11] if s["do"] != "values"]
+    out = ex.execute("mouse_script", {"steps": steps, "speed": 0})
+    assert out["completed"], out.get("stopped")
+    assert any("no value was queued" in n
+               for r in out["steps"] for n in r.get("notes", []))
+
+
+def test_the_pointer_is_gone_afterwards(setup):
+    from khervecad import mouse_script
+    win, ex = setup
+    ex.execute("mouse_script", {"steps": BOSS[:2], "speed": 0})
+    QApplication.processEvents()
+    assert not [w for w in win.findChildren(mouse_script._Pointer)
+                if w.isVisible()]
