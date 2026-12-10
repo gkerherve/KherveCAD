@@ -38,6 +38,14 @@ never a modelling error:
   note meant the 15x45 chamfer is a plane, not a cone (+9.3 g). A note
   describes the face its leader touches, nothing more; a Ø dimension
   makes a circle.
+- 25-WC-31 wheel (answer 2005 g, mine 1954): 50.6 g short and never
+  explained — exactly what the hub's 15x45 chamfers (39.4 g) and the
+  spoke chamfers (10.4 g) removed as I modelled them. Lessons: (1) I
+  modelled before a hand estimate, so no gap could warn me; (2) the
+  section's hub corner measured 12.8 x 15, not 15 x 15 — a measured
+  size that disagrees with its callout is a misread to resolve, not
+  noise; (3) for each chamfer / pocket, compute its grams BEFORE the
+  answer and list the big ones as risks.
 
 So the procedure below exists to make reading complete and checkable.
 Do every step; do not skip one to be faster.

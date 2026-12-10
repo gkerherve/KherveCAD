@@ -612,7 +612,9 @@ vec3 studio(vec3 r) {
     float z = r.z;
     vec3 sky = mix(vec3(0.62, 0.65, 0.70), vec3(0.98, 0.99, 1.0),
                    smoothstep(0.0, 0.85, z));
-    vec3 ground = mix(vec3(0.20, 0.20, 0.21), vec3(0.50, 0.50, 0.52),
+    // a lit studio floor: at 0.20 every face looking DOWN (a wheel's
+    // flat face seen from below) reflected only floor and drew black
+    vec3 ground = mix(vec3(0.50, 0.51, 0.53), vec3(0.62, 0.63, 0.65),
                       smoothstep(-0.9, -0.02, z));
     vec3 c = mix(ground, sky, smoothstep(-0.015, 0.015, z));
     float az = atan(dot(r, u_right), -dot(r, u_fwd));
