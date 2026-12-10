@@ -4288,6 +4288,37 @@ TOOLS = [
         "input_schema": _obj({"node_ids": _IDS}),
     },
     {
+        "name": "toby_check",
+        "description": (
+            "The gate before a competition MASS (Too Tall Toby): refuses "
+            "until you give the ledger (every number and note on the "
+            "sheet, each with what it is used as) and, per body, its "
+            "material, the drawing's density and YOUR hand-estimated "
+            "volume. Then returns one picture — the drawing beside the "
+            "model from Isometric / Bottom / Front / Right / Top — each "
+            "body's true-circle volume and its gap to your estimate, and "
+            "total_mass_g only when every gap is within 3 %. Compare the "
+            "picture with the drawing before answering."
+        ),
+        "input_schema": _obj({
+            "drawing": {"type": "string",
+                        "description": "Path of the sheet image."},
+            "ledger": {"type": "array", "items": {
+                "type": "object", "properties": {
+                    "text": {"type": "string"},
+                    "used_as": {"type": "string"}}}},
+            "bodies": {"type": "array", "items": {
+                "type": "object", "properties": {
+                    "node_id": {"type": "number"},
+                    "name": {"type": "string"},
+                    "material": {"type": "string"},
+                    "density_kg_m3": {"type": "number"},
+                    "hand_volume_mm3": {"type": "number"}}}},
+            "views": {"type": "array", "items": {"type": "string"}},
+            "max_width": {"type": "number"},
+        }, ["drawing", "ledger", "bodies"]),
+    },
+    {
         "name": "set_weld",
         "description": (
             "Record the weld joining parts a and b (saved on a as "

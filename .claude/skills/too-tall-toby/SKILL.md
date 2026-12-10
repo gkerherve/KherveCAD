@@ -33,6 +33,11 @@ never a modelling error:
   167.9). In a section, a bottom drawn only as two short hatched
   stubs at the sides is OPEN; a closed floor is hatched all across.
   Never assume a floor or lid that no hatch shows.
+- 25-WC-31 wheel: "THIS FACE IS FLAT" on a hub chamfer was read as the
+  hub's EDGE being flat (a pentagon); the hub is a Ø100 circle — the
+  note meant the 15x45 chamfer is a plane, not a cone (+9.3 g). A note
+  describes the face its leader touches, nothing more; a Ø dimension
+  makes a circle.
 
 So the procedure below exists to make reading complete and checkable.
 Do every step; do not skip one to be faster.
@@ -232,6 +237,18 @@ a shape the sketch tools cannot make.
    give them >= 64 points per quarter or count them in the hand estimate.
    When kCAD and the true-circle hand estimate differ, the hand estimate
    with exact circle formulas wins for round parts; say both.
+
+## 5b. GATE: toby_check — the only source of the answer
+
+Before ANY mass, call the MCP tool `toby_check` with `drawing` (the
+sheet's path), the whole `ledger` (table B: text + used_as for every
+row) and `bodies` (node_id, name, material, density_kg_m3, and your
+hand_volume_mm3 worked from the drawing BEFORE you look at kCAD's
+volume). It refuses an unused row, a missing material, and gives no
+`total_mass_g` when a body is more than 3 % off your estimate. Look at
+its picture (drawing beside Isometric / Bottom / Front / Right / Top),
+name every difference, fix, call it again. The answer is its
+total_mass_g — never a mass_properties number.
 
 ## 6. Answer
 
