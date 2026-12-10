@@ -3618,6 +3618,28 @@ class McpToolExecutor:
         except toby_check.CheckError as exc:
             raise ToolError(str(exc))
 
+    def _t_mass_by_feature(self, params) -> dict:
+        from . import feature_mass
+        ids = params.get("node_ids")
+        nodes = self._nodes(ids) if ids else None
+        if not feature_mass.scope_nodes(self._w, nodes):
+            raise ToolError("Nothing to weigh — the scope is empty.")
+        density = params.get("density_kg_m3")
+        if density is not None and float(density) <= 0:
+            raise ToolError("density_kg_m3 must be above 0.")
+        return feature_mass.report(
+            self._w, nodes, density=density,
+            tolerance_g=params.get("tolerance_g"), fn=params.get("fn"),
+            limit=int(params.get("max_features")
+                      or feature_mass.MAX_FEATURES))
+
+    def _t_compare_drawing(self, params) -> dict:
+        from . import drawing_overlay
+        try:
+            return drawing_overlay.mcp_compare(self, params)
+        except drawing_overlay.OverlayError as exc:
+            raise ToolError(str(exc))
+
     def _t_check_welds(self, params) -> dict:
         from . import engcheck_mcp
         try:

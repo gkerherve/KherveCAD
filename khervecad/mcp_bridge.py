@@ -65,7 +65,7 @@ _READ_ONLY_TOOLS = frozenset({
     "mass_properties",
     "check_printability", "check_interference", "render_photo",
     "check_sharp_edges", "check_fits", "tolerance_stackup",
-    "check_welds", "toby_check",
+    "check_welds", "toby_check", "mass_by_feature", "compare_drawing",
 })
 
 #: Tools that never change the document, so there is no snapshot to
@@ -92,6 +92,7 @@ _FILE_TOOLS = frozenset({
     "install_scad_library", "build_protein", "render_photo",
     "build_crystal", "chemistry", "bill_of_materials", "pid",
     "drawing_set", "blueprint", "sheet_metal", "toby_check",
+    "compare_drawing",
 })
 
 

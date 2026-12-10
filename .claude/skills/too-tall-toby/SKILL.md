@@ -258,6 +258,35 @@ its picture (drawing beside Isometric / Bottom / Front / Right / Top),
 name every difference, fix, call it again. The answer is its
 total_mass_g — never a mass_properties number.
 
+## 5c. DIFFICULT parts only: overlay and grams per feature
+
+Skip this for a simple part (boxes, plates, plain cylinders — the
+bird house). Do it when the sheet has a section, pockets, chamfers or
+fillets worth grams, bodies meeting at an angle, or a tolerance under
+about 0.5 % of the mass (T handle, hose splitter, wheel, stool, lever
+bracket). Both tools read only; neither changes the model.
+
+1. **`compare_drawing`** — the model's edges laid OVER one view of the
+   sheet. Call it once with only `drawing` to get the sheet with a
+   pixel grid, read the box round the PART's outline in a view (not
+   its dimensions; a rough box is fine), then call with `view` and
+   `box`. For a section add `cut {axis, at}`; for a view of one body
+   add `node_ids`. Do EVERY orthographic and section view.
+   Green = both agree. RED = only the model has that line. ORANGE =
+   only the drawing has it. Explain every red and orange stretch
+   before going on (text or an arrow on the sheet is fine; a line is
+   not). This is what shows a closed floor (globe), a hole between two
+   pipes or a step at the wrong depth (splitter), a ledge (T handle).
+   Shaded isometric pictures cannot be overlaid — use toby_check's
+   side-by-side for those.
+2. **`mass_by_feature`** with `density_kg_m3` and `tolerance_g` — what
+   every boss, cut, chamfer and fillet weighs, largest first, and
+   `check_first`: the ones heavier than the tolerance. For each of
+   those, re-read its size, position and COUNT on the tiles. A feature
+   worth 20 x the tolerance (the wheel's hub chamfers: 39 g on ±2 g)
+   must be read twice; say the two or three heaviest uncertain ones in
+   the answer.
+
 ## 6. Answer
 
 Mass in the asked unit and precision, per-body breakdown, elapsed time

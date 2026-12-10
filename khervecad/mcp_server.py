@@ -153,7 +153,14 @@ hole_diameter / head_diameter when the drawing is not a standard size). \
 Before modelling, estimate the volume by hand (area x thickness minus \
 holes); a gap of more than ~2% means a misread drawing or a dropped cut. \
 Never take the material mass from the built-in table (its ABS is 1040 \
-kg/m3): report volume x the drawing's density.
+kg/m3): report volume x the drawing's density. On a DIFFICULT part \
+(sections, pockets, chamfers, a tight tolerance — not a plain box or \
+plate) run two more checks before the mass: compare_drawing lays the \
+model's edges over one view or section of the sheet (red = only the \
+model has it, orange = only the drawing has it) — do every orthographic \
+and section view; mass_by_feature with tolerance_g lists what each \
+boss, cut, chamfer and fillet weighs and which ones outweigh the \
+tolerance — check those against the drawing first.
 
 The tree is the single source of truth:
 - Every node is one OpenSCAD statement. 2D shapes (rect, circle, \

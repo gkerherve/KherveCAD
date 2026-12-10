@@ -678,6 +678,36 @@ def _fits(d):
     d.text(0.84, 0.22, "H7", 0.12, d.pal.make)
 
 
+@draws("mass_by_feature")
+def _mass_by_feature(d):
+    """A part and its features as weighed bars: adds and removes."""
+    d.cx, d.cy, d.k = 0.30, 0.62, 0.15
+    d.box(-1, -1, 0, 2, 2, 0.8)
+    d.cyl(0, 0, 0.8, 0.5, 0.9, d.pal.make)
+    for i, (w, colour) in enumerate(((0.36, d.pal.body), (0.22, d.pal.make),
+                                     (0.14, d.pal.cut))):
+        bar = QPainterPath()
+        bar.addRect(QRectF(0.58, 0.20 + i * 0.22, w, 0.13))
+        d.path(bar, colour, width=0.02)
+
+
+@draws("compare_drawing")
+def _compare_drawing(d):
+    """A drawing sheet with the model's outline over its view: one
+    stretch agrees, one does not."""
+    sheet = QPainterPath()
+    sheet.addRect(QRectF(0.10, 0.10, 0.80, 0.80))
+    d.path(sheet, shade(d.pal.select, 1.9), color=d.pal.select, width=0.03)
+    d.p.setBrush(QBrush())
+    d.p.setPen(d.pen(d.pal.ink, 0.035))
+    d.p.drawRect(QRectF(0.24, 0.30, 0.46, 0.40))
+    d.p.drawEllipse(QRectF(0.38, 0.42, 0.16, 0.16))
+    d.p.setPen(d.pen(d.pal.make, 0.05))
+    d.p.drawLine(QPointF(0.26, 0.28), QPointF(0.72, 0.28))
+    d.p.setPen(d.pen(d.pal.cut, 0.05))
+    d.p.drawLine(QPointF(0.74, 0.30), QPointF(0.74, 0.74))
+
+
 @draws("welds")
 def _welds(d):
     d.box(-1, -0.9, 0, 2, 1.8, 0.25)

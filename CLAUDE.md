@@ -6448,6 +6448,48 @@ into a new module and import.
                        selection highlight on close. MCP:
                        `mass_properties`, `check_printability`,
                        `check_interference` (read-only).
+  - `feature_mass.py` / `feature_mass_ui.py` — **Mass by feature**
+                       (2026-12-10, the user, after a day of Too Tall
+                       Toby misses: the wheel was 50.6 g light and that
+                       was exactly its two chamfer rows). Each boss, cut,
+                       hole, chamfer and fillet with the volume / grams it
+                       adds or removes, largest first, by LEAVE-ONE-OUT:
+                       the feature is hidden (a reshaping wrapper —
+                       `MODIFIERS`: fillet, shell, draft... — is switched
+                       off instead, so its row is what the rounding took)
+                       and the part measured again at one `fn`. Works on
+                       any tree (sketch features or a plain OpenSCAD
+                       difference); `candidates` walks breadth first,
+                       folding single-child chains into one row, a
+                       difference's first child being the body. Flags are
+                       flipped on the live nodes with NO signal and put
+                       back (`_Without`): no undo step, no dirty flag.
+                       `tolerance_g` -> `check_first`. Analyse ▸ Mass by
+                       feature (a row click selects the feature), MCP
+                       `mass_by_feature` (read-only).
+  - `drawing_overlay.py` / `drawing_overlay_ui.py` — **Compare with
+                       drawing** (same day: every miss was a shape two
+                       pictures side by side hid). The model's
+                       `drawing.view_lines` for a view (cut first for a
+                       section: `cut_mesh`, the half the viewer looks at +
+                       caps) laid over a box of the sheet image: green =
+                       both, red = model only, orange = drawing only, blue
+                       = hidden edges. Ink = DARK GREY pixels only, so a
+                       sheet's blue dimensions, magenta notes, green
+                       centre lines and red hatching drop out by
+                       themselves; dark FACES of a shaded picture are
+                       eroded away. A rough box snaps to the ink
+                       (`snap_box`) and `_register` then finds the scale
+                       (±6 %) and shift (±5 %) that lay the lines best —
+                       an arrowhead in the box put every line 15 px out.
+                       ONE scale for both directions, so wrong
+                       proportions show. `differences` = worst grid cells
+                       in the view's own axes. View may be {right, up}
+                       vectors (auxiliary view). Analyse ▸ Compare with
+                       drawing (drag the box on the sheet), MCP
+                       `compare_drawing` (no box = the sheet with a pixel
+                       grid). The Toby skill runs both on DIFFICULT parts
+                       only (the user), step 5c.
   - `edgecheck.py` / `fitcheck.py` / `engcheck_mcp.py` /
     `engcheck_dialog.py` — **engineering checks** (2026-10-18, the
                        user asked for tolerance and sharp-edge analysis):

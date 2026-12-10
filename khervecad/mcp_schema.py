@@ -4319,6 +4319,88 @@ TOOLS = [
         }, ["drawing", "ledger", "bodies"]),
     },
     {
+        "name": "mass_by_feature",
+        "description": (
+            "What every feature WEIGHS: each boss, cut, hole, chamfer and "
+            "fillet of the scope (or of node_ids) with the volume and "
+            "grams it adds or removes, largest first — measured by "
+            "leaving the feature out and weighing again (the document is "
+            "not changed). Works on any tree, a sketch-and-extrude part "
+            "or a plain OpenSCAD difference. With tolerance_g it lists "
+            "`check_first`: the features that each weigh more than the "
+            "tolerance, i.e. where one misread size loses a competition "
+            "mass. Call it BEFORE answering a mass and check those rows "
+            "against the drawing (25-WC-31 wheel: 50 g short was exactly "
+            "its two chamfer rows)."
+        ),
+        "input_schema": _obj({
+            "node_ids": _IDS,
+            "density_kg_m3": {"type": "number",
+                              "description": "The drawing's density; "
+                                             "else the document material's."},
+            "tolerance_g": {"type": "number",
+                            "description": "The answer's tolerance in "
+                                           "grams: rows above it go in "
+                                           "check_first."},
+            "max_features": {"type": "number"},
+            "fn": {"type": "number",
+                   "description": "Segments the comparison is made at "
+                                  "(default 96 or the document's)."},
+        }),
+    },
+    {
+        "name": "compare_drawing",
+        "description": (
+            "Lay the MODEL's edges over ONE view of a drawing image and "
+            "mark every difference: green = model line the drawing has, "
+            "RED = model line the drawing lacks, ORANGE = drawing line "
+            "the model lacks, blue = the model's hidden edges. Give "
+            "`drawing` (sheet image path), `view` (Front, Top, Right, "
+            "Left, Back, Bottom, or {right, up} vectors for an auxiliary "
+            "view) and `box` [x0, y0, x1, y1] in the sheet's pixels round "
+            "the PART's outline in that view (a rough box is fine: it "
+            "snaps to the dark lines and the fit is refined). Without "
+            "box it returns the sheet with a numbered pixel grid to read "
+            "the box from. For a SECTION view give cut {axis, at} — the "
+            "model is cut there and seen from `view`. A view of one body "
+            "of an assembly: node_ids. Returns the picture, the share of "
+            "lines on each side that have no partner, and `differences` "
+            "(where, in the view's axes). Run it on every orthographic "
+            "and section view before a competition mass: it shows a "
+            "closed floor, a missing hole or a step at the wrong depth "
+            "that two pictures side by side hide. Coloured ink "
+            "(dimensions, notes, centre lines, hatching) is ignored."
+        ),
+        "input_schema": _obj({
+            "drawing": {"type": "string",
+                        "description": "Path of the sheet image."},
+            "view": {"description": "Front | Top | Right | Left | Back | "
+                                    "Bottom, or {right: [x,y,z], up: "
+                                    "[x,y,z]}."},
+            "box": {"type": "array", "items": {"type": "number"},
+                    "description": "[x0, y0, x1, y1] sheet pixels round "
+                                   "the part's outline in this view."},
+            "cut": {"type": "object", "properties": {
+                "axis": {"type": "string", "enum": ["x", "y", "z"]},
+                "at": {"type": "number"}},
+                "description": "Section: cut the model at axis = at "
+                               "(document units) first."},
+            "node_ids": _IDS,
+            "hidden": {"type": "boolean",
+                       "description": "Default true: the model's hidden "
+                                      "edges explain the drawing's "
+                                      "dashed lines."},
+            "width": {"type": "number",
+                      "description": "The view's overall width as the "
+                                     "drawing dimensions it; checked "
+                                     "against the model."},
+            "height": {"type": "number"},
+            "snap": {"type": "boolean"},
+            "tolerance_px": {"type": "number"},
+            "max_width": {"type": "number"},
+        }, ["drawing"]),
+    },
+    {
         "name": "set_weld",
         "description": (
             "Record the weld joining parts a and b (saved on a as "

@@ -719,6 +719,15 @@ class MainWindow(QMainWindow):
             icons.icon("mdi.vector-square"),
             self.tr("&Section properties..."),
             lambda: open_analysis(self, "section"))
+        from . import drawing_overlay_ui, feature_mass_ui
+        analyse_menu.addAction(
+            icons.icon("mdi.format-list-numbered"),
+            self.tr("Mass by &feature..."),
+            lambda: feature_mass_ui.open_window(self))
+        analyse_menu.addAction(
+            icons.icon("mdi.layers-search-outline"),
+            self.tr("Compare with &drawing..."),
+            lambda: drawing_overlay_ui.open_window(self))
         analyse_menu.addAction(
             icons.icon("mdi.printer-3d-nozzle-outline"),
             self.tr("Check for 3D &printing..."),

@@ -510,6 +510,25 @@ COMMANDS = {
         "up the Blueprint's toleranced dimensions (worst case and RSS).",
         ["Select two or more parts (or none for all).",
          "Read the gaps and fits; set limits for the stack-up."], None),
+    "mass by feature": (
+        "Mass by feature", "Lists what every boss, cut, hole, chamfer "
+        "and fillet weighs — the volume and grams it adds or removes, "
+        "largest first — by leaving each one out and weighing again.",
+        ["Select a part (or nothing for everything in view).",
+         "Type the density, and a tolerance to mark the heavy rows.",
+         "Click a row to light that feature up on the model."],
+        "Check the heaviest rows against the drawing first: a misread "
+        "size there changes the mass most."),
+    "compare with drawing": (
+        "Compare with drawing", "Lays the model's edges over one view "
+        "of a drawing's picture: green where both agree, red for a line "
+        "only the model has, orange for a line only the drawing has.",
+        ["Open the drawing's picture.",
+         "Drag a box round the part in one view and choose that view "
+         "(for a section, tick Section and give where it is cut).",
+         "Press Compare and explain every red and orange line."],
+        "Coloured dimensions, notes, centre lines and hatching are "
+        "ignored; only the dark part lines are compared."),
     "check welds": (
         "Check welds", "Finds where parts touch, reads the joint (lap, "
         "T, corner, butt, fillet) and advises the process (TIG, MIG...), "
