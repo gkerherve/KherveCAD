@@ -6460,7 +6460,10 @@ into a new module and import.
                        redrawn one a tick by a 350 ms timer when the mesh
                        serial, style, cut or their size changes, never
                        during a drag; a double-click on a pane turns the 3D
-                       view to it. A pane CLICK is the 3D view's own click from
+                       view to it. Each flat view ZOOMS (wheel, about the pointer) and
+                       PANS (drag) on its own camera (`Pane.held`; snapshot
+                       with that distance / target), its Fit button rescales
+                       it (`held` None = fitted). A pane CLICK is the 3D view's own click from
                        that pane's camera (same day, the user: "select the
                        face plane from any of the views"): while a pick is
                        armed or a 3D tool runs, `_Borrow` lends the pane's

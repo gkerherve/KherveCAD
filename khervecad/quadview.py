@@ -30,7 +30,8 @@ hides it)."""
 from PyQt5.QtCore import QEvent, QObject, QPointF, QSettings, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont, QMouseEvent, QPainter, QPen, \
     QPolygonF
-from PyQt5.QtWidgets import QAction, QGridLayout, QSplitter, QWidget
+from PyQt5.QtWidgets import QAction, QGridLayout, QSplitter, QToolButton, \
+    QWidget
 
 #: pane -> (yaw, pitch) of a square-on camera, and its place in the grid
 PANES = (("Top", (-90.0, 89.99), (0, 0)),
@@ -40,6 +41,8 @@ PANES = (("Top", (-90.0, 89.99), (0, 0)),
 LIVE = (0, 1)
 #: how often the panes look for something new (ms)
 LOOK_MS = 350
+#: one wheel notch zooms a flat view by this much
+ZOOM_STEP = 1.25
 _SETTINGS = ("KherveTools", "KherveCAD")
 KEY = "render_quad"
 
@@ -48,6 +51,8 @@ TIP = ("Four views",
        ["Click to split the 3D area in four.",
         "Turn, pan and zoom the 3D view as usual; the flat views "
         "follow the model.",
+        "In a flat view the wheel zooms about the pointer and a drag "
+        "pans it; its Fit button rescales it to the whole model.",
         "Double-click a flat view to turn the 3D view to it.",
         "While a tool asks for a face or a plane (Sketch Mode, Extruded "
         "Boss, Fillet...), click it in any of the four views.",
@@ -159,6 +164,25 @@ class Pane(QWidget):
         self._hover_timer.setSingleShot(True)
         self._hover_timer.setInterval(HOVER_MS)
         self._hover_timer.timeout.connect(self._update_hover)
+        # the user's own zoom and pan of this pane (None = fitted to the
+        # model): {"distance", "target"} in the snapshot's own terms
+        # (2026-12-11, the user: zoom in / out and a rescale button)
+        self.held = None
+        self._pan = None           # (pos, target) of a pan drag
+        self._soon = QTimer(self)
+        self._soon.setSingleShot(True)
+        self._soon.setInterval(30)
+        self._soon.timeout.connect(self.refresh)
+        self.fit_button = QToolButton(self)
+        self.fit_button.setText("Fit")
+        self.fit_button.setToolTip(
+            "Rescale: fit the whole model in this view again")
+        self.fit_button.setAutoRaise(True)
+        self.fit_button.setCursor(Qt.ArrowCursor)
+        self.fit_button.setStyleSheet(
+            "QToolButton { background: rgba(60, 66, 74, 200); color: white;"
+            " border-radius: 3px; padding: 1px 6px; font-weight: bold; }")
+        self.fit_button.clicked.connect(self.fit)
         self.setMouseTracking(True)
         self.setMinimumSize(80, 60)
         self.setToolTip("%s view. Double-click to turn the 3D view to it."
@@ -169,7 +193,7 @@ class Pane(QWidget):
         return (getattr(v, "_mesh_serial", 0), self.width(), self.height(),
                 getattr(v, "style", None), repr(getattr(v, "cut", None)),
                 getattr(v, "background", None),
-                bool(getattr(v, "wire_mode", False)))
+                bool(getattr(v, "wire_mode", False)), repr(self.held))
 
     def refresh(self):
         """Redraw when stale. True when a picture was made."""
@@ -183,18 +207,96 @@ class Pane(QWidget):
             self.update()
             return False
         ratio = max(1.0, float(self.devicePixelRatioF()))
+        held = self.held or {}
         try:
             image, cam = v.snapshot(
                 int(self.width() * ratio), int(self.height() * ratio),
                 yaw=self.angles[0], pitch=self.angles[1],
-                projection="Orthographic", frame=True, clean=True,
-                pixel_ratio=ratio)
+                projection="Orthographic",
+                frame=None if held else True,
+                distance=held.get("distance"), target=held.get("target"),
+                clean=True, pixel_ratio=ratio)
         except Exception:
             image, cam = None, None
         self.image = image
         self.camera = cam
         self.update()
         return True
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        hint = self.fit_button.sizeHint()
+        self.fit_button.setGeometry(self.width() - hint.width() - 6, 6,
+                                    hint.width(), hint.height())
+
+    # ------------------------------------------------- zoom, pan, rescale
+    def fit(self):
+        """Rescale: the whole model in view again."""
+        self.held = None
+        self.refresh()
+
+    def _start(self):
+        """The camera the user moves: held, else the fitted one."""
+        if self.held is None and self.camera is not None:
+            self.held = dict(distance=float(self.camera["distance"]),
+                             target=[float(t) for t in
+                                     self.camera["target"]])
+        return self.held
+
+    def _axes(self):
+        """Pane pixels per mm along the two world axes this view shows,
+        and the pane pixel of the target: [(axis, dx, dy)], (x, y)."""
+        out = []
+        with _Borrow(self, quiet=True) as b:
+            t = list(self.view3d.target)
+            p0 = b.back(b.project(t))
+            for i in range(3):
+                q = list(t)
+                q[i] += 1.0
+                p = b.back(b.project(q))
+                d = (p.x() - p0.x(), p.y() - p0.y())
+                if abs(d[0]) + abs(d[1]) > 1e-9:
+                    out.append((i, d[0], d[1]))
+        out.sort(key=lambda a: -(abs(a[1]) + abs(a[2])))
+        return out[:2], (p0.x(), p0.y())
+
+    def _world_shift(self, dx, dy):
+        """The world move that moves the picture by (dx, dy) pixels."""
+        axes, _p0 = self._axes()
+        if len(axes) < 2:
+            return [0.0, 0.0, 0.0]
+        (i, a, c), (j, b, d) = axes
+        det = a * d - b * c
+        if abs(det) < 1e-12:
+            return [0.0, 0.0, 0.0]
+        u = (dx * d - b * dy) / det
+        w = (a * dy - c * dx) / det
+        move = [0.0, 0.0, 0.0]
+        move[i], move[j] = u, w
+        return move
+
+    def zoom(self, notches, pos=None):
+        """In (notches > 0) or out, keeping the point under *pos* still."""
+        held = self._start()
+        if held is None:
+            return
+        f = ZOOM_STEP ** (-notches)
+        if pos is not None:
+            # the point under the cursor, from the centre, in pixels
+            off = (pos.x() - self.width() / 2.0,
+                   pos.y() - self.height() / 2.0)
+            m = self._world_shift(*off)
+            under = [t + d for t, d in zip(held["target"], m)]
+            held["target"] = [u + (t - u) * f
+                              for u, t in zip(under, held["target"])]
+        held["distance"] = held["distance"] * f
+        self._soon.start()
+
+    def wheelEvent(self, event):
+        steps = event.angleDelta().y() / 120.0
+        if steps:
+            self.zoom(steps, event.pos())
+        event.accept()
 
     def paintEvent(self, _event):
         p = QPainter(self)
@@ -286,12 +388,27 @@ class Pane(QWidget):
                 self._send(QEvent.MouseButtonPress, event)
             event.accept()
             return
+        if event.button() in (Qt.LeftButton, Qt.MiddleButton) and \
+                self._start() is not None:
+            self._pan = (event.pos(), list(self.held["target"]))
+            self.setCursor(Qt.ClosedHandCursor)
+            event.accept()
+            return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
         v = self.view3d
         if self._down is not None and event.buttons() and self._tool_owns():
             self._send(QEvent.MouseMove, event)       # a drawn drag
+            return
+        if self._pan is not None and event.buttons():
+            start, target = self._pan
+            # the picture follows the hand: the camera goes the other way
+            self.held["target"] = target
+            m = self._world_shift(event.pos().x() - start.x(),
+                                  event.pos().y() - start.y())
+            self.held["target"] = [t - d for t, d in zip(target, m)]
+            self._soon.start()
             return
         if picking(v) and not event.buttons():
             self._hover_pos = event.pos()
@@ -301,6 +418,9 @@ class Pane(QWidget):
             self.update()
 
     def mouseReleaseEvent(self, event):
+        if self._pan is not None:
+            self._pan = None
+            self.unsetCursor()
         down, self._down = self._down, None
         if down is None:
             return

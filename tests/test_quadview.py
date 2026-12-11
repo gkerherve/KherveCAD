@@ -162,3 +162,67 @@ def test_sketch_mode_takes_a_plane_clicked_in_a_flat_view(win,
     QTest.mouseRelease(pane, Qt.LeftButton, Qt.NoModifier, at)
     assert chosen and chosen[0].startswith("Front")
     feature_pick.stop(win)
+
+
+# ---------------------------------------------- zoom, pan and rescale
+def _wheel(pane, at, notches):
+    from PyQt5.QtCore import QPoint, QPointF, Qt
+    from PyQt5.QtGui import QWheelEvent
+    from PyQt5.QtWidgets import QApplication
+    ev = QWheelEvent(QPointF(at), QPointF(pane.mapToGlobal(at)),
+                     QPoint(0, 0), QPoint(0, int(120 * notches)),
+                     Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
+    QApplication.sendEvent(pane, ev)
+    QTest.qWait(120)
+
+
+def _under(pane, at):
+    """The world point under pane pixel *at*."""
+    m = pane._world_shift(at.x() - pane.width() / 2.0,
+                          at.y() - pane.height() / 2.0)
+    return [t + d for t, d in zip(pane.camera["target"], m)]
+
+
+def test_the_wheel_zooms_a_flat_view_about_the_pointer(win):
+    from PyQt5.QtCore import QPoint
+    host = _quad(win)
+    top = host.panes[0]
+    fitted = float(top.camera["distance"])
+    at = QPoint(top.width() // 3, top.height() // 3)
+    before = _under(top, at)
+    _wheel(top, at, 2)                                  # in
+    assert float(top.camera["distance"]) < fitted * 0.7
+    after = _under(top, at)
+    assert max(abs(a - b) for a, b in zip(before, after)) < 0.05
+    _wheel(top, at, -4)                                 # out
+    assert float(top.camera["distance"]) > fitted * 1.2
+
+
+def test_a_flat_view_pans_by_dragging_and_fit_rescales(win):
+    from PyQt5.QtCore import QPoint, Qt
+    host = _quad(win)
+    front = host.panes[1]
+    fitted = dict(front.camera)
+    _wheel(front, QPoint(front.width() // 2, front.height() // 2), 1)
+    a = QPoint(front.width() // 2, front.height() // 2)
+    b = a + QPoint(30, 0)
+    before = _under(front, a)
+    QTest.mousePress(front, Qt.LeftButton, Qt.NoModifier, a)
+    from PyQt5.QtCore import QEvent, QPointF
+    from PyQt5.QtGui import QMouseEvent
+    from PyQt5.QtWidgets import QApplication
+    QApplication.sendEvent(front, QMouseEvent(
+        QEvent.MouseMove, QPointF(b), Qt.NoButton, Qt.LeftButton,
+        Qt.NoModifier))
+    QTest.qWait(120)
+    QTest.mouseRelease(front, Qt.LeftButton, Qt.NoModifier, b)
+    QTest.qWait(120)
+    # what was under a is now under b: the picture followed the hand
+    after = _under(front, b)
+    assert max(abs(x - y) for x, y in zip(before, after)) < 0.05
+    assert front.fit_button.isVisible()
+    QTest.mouseClick(front.fit_button, Qt.LeftButton)
+    QTest.qWait(120)
+    assert front.held is None
+    assert float(front.camera["distance"]) == \
+        pytest.approx(float(fitted["distance"]))
