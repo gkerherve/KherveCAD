@@ -442,7 +442,28 @@ def _seg_dist(p, a, b):
 SMOOTH_DOT = 0.95
 
 
-def describe_pick(tris, index, point, tol):
+def _in_triangle(p, tri, margin=0.0, plane=None):
+    """Is *p* on triangle *tri* — within *plane* of its plane (default
+    a micron) and inside it, *margin* allowed past its sides?"""
+    a, b, c = tri
+    n = _tri_normal(tri)
+    if not any(n):
+        return False
+    d = sum((p[i] - a[i]) * n[i] for i in range(3))
+    if abs(d) > (1e-3 if plane is None else plane):
+        return False
+    for u, v in ((a, b), (b, c), (c, a)):
+        edge = [v[i] - u[i] for i in range(3)]
+        out = [edge[1] * n[2] - edge[2] * n[1],
+               edge[2] * n[0] - edge[0] * n[2],
+               edge[0] * n[1] - edge[1] * n[0]]
+        length = math.sqrt(sum(x * x for x in out)) or 1.0
+        if sum((p[i] - u[i]) * out[i] for i in range(3)) / length > margin:
+            return False                   # outside this side
+    return True
+
+
+def describe_pick(tris, index, point, tol, _others=True):
     """Classify a picked triangle as a planar **face** or one of its
     **edges**: the coplanar connected face is grown around the hit,
     then a click within *tol* (world units) of a face boundary snaps
@@ -549,6 +570,26 @@ def describe_pick(tris, index, point, tol):
                     dir=_norm([normal[i] + hit_other[i]
                                for i in range(3)]),
                     name="Edge", seg=[list(ends[0]), list(ends[1])])
+    if _others:
+        # a click on a concave corner of two solids that overlap (no
+        # union): the hit face may run on under the other solid with no
+        # edge there, while the other solid's face meeting it at the
+        # click HAS one — take that edge (2026-12-11: exactly on the
+        # corner, a few pixels of window size decided edge or face)
+        tried = set(face)
+        for j, tri in enumerate(tris):
+            if j in tried or not any(normals[j]) or coplanar(j):
+                continue
+            if any(point[i] < min(v[i] for v in tri) - tol or
+                   point[i] > max(v[i] for v in tri) + tol
+                   for i in range(3)):
+                continue
+            if not _in_triangle(point, tri, margin=tol, plane=tol * 0.05):
+                continue
+            other = describe_pick(tris, j, point, tol, _others=False)
+            if other["kind"] == "edge":
+                return other
+            tried.add(j)
     # "tris" carries the grown coplanar face for the same pre-highlight
     return dict(kind="face", pos=centroid, dir=list(normal),
                 name="Face", tris=[tris[i] for i in sorted(face)])

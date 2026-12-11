@@ -1189,11 +1189,43 @@ class View3D(QWidget):
                         dir=anchors._tri_normal(tri), name="Face",
                         tris=[tri]), key
         desc = anchors.describe_pick(owner, index - start, point, tol)
+        if desc.get("kind") == "face" and groups:
+            # a concave corner between two PARTS (two cubes, no union):
+            # the hit part's face may have no edge there while the other
+            # part's face meeting it at the click has — take that edge
+            # and that part (2026-12-11, the Fillet click on a wall foot)
+            got = self._edge_of_other_part(groups, key, point, tol)
+            if got is not None:
+                desc, key, owner, j = got
+                start, index = 0, j
         # the raw hit too: describe_pick snaps pos to a face centre or
         # an edge, but placing a brick needs where the click landed
         desc["point"] = list(point)
         desc["normal"] = anchors._tri_normal(owner[index - start])
         return desc, key
+
+    #: a part past this many triangles is not searched for a corner edge
+    CORNER_EDGE_LIMIT = 20000
+
+    def _edge_of_other_part(self, groups, key, point, tol):
+        """``(desc, key, tris, index)`` of an edge of another group whose
+        surface passes through *point* within *tol*, else None."""
+        from . import anchors
+        for k, ts in groups:
+            if k == key or not ts or len(ts) > self.CORNER_EDGE_LIMIT:
+                continue
+            for j, tri in enumerate(ts):
+                if any(point[i] < min(v[i] for v in tri) - tol or
+                       point[i] > max(v[i] for v in tri) + tol
+                       for i in range(3)):
+                    continue
+                if not anchors._in_triangle(point, tri, margin=tol,
+                                            plane=tol * 0.05):
+                    continue
+                desc = anchors.describe_pick(ts, j, point, tol)
+                if desc.get("kind") == "edge":
+                    return desc, k, ts, j
+        return None
 
     def _run_pick(self, x, y):
         callback, self._pick_cb = self._pick_cb, None

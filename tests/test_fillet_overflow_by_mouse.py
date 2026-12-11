@@ -36,12 +36,11 @@ def test_a_picked_fillet_stays_on_the_part_by_mouse(win):
     assert _wait(lambda: v3._pick_cb is not None), "Fillet asks no click"
     QTest.mouseClick(v3.nav_bar.buttons["fit"], Qt.LeftButton)
     QTest.qWait(100)
-    # the concave edge where the wall meets the base: x 30, z 10 — aimed
-    # a hair up the wall (well inside the 8 px edge snap): exactly on the
-    # corner the click ties with the base's top, which runs on under the
-    # wall (two cubes, no union) and has no edge there, so a few pixels
-    # of window size decided edge or face
-    q = v3._project(*v3._camera(), (30.0, 10.0, 10.4))
+    # the concave edge where the wall meets the base: x 30, z 10 — right
+    # ON the corner, where the base's top (no edge there: two cubes, no
+    # union) ties with the wall; the wall's edge must win
+    # (anchors.describe_pick, test_corner_edge_pick.py)
+    q = v3._project(*v3._camera(), (30.0, 10.0, 10.0))
     p = QPoint(int(round(q[0])), int(round(q[1])))
     _move(v3, p)
     QTest.mouseClick(v3, Qt.LeftButton, Qt.NoModifier, p)
