@@ -86,6 +86,15 @@ def points(x1, y1, x2, y2, bulge, steps=None):
     return out
 
 
+def steps_per_turn():
+    """STEPS_PER_TURN, or the finer count the tessellator is asked for
+    (the true-circle mass samples at 128 and 256: an arc kept at 72 made
+    a revolved sphere 0.15 % light — the snow globe, 2026-12-11)."""
+    from . import mesh
+    fn = mesh._FN_OVERRIDE
+    return max(STEPS_PER_TURN, int(fn)) if fn else STEPS_PER_TURN
+
+
 def grid_angles(a0, sweep):
     """The angles strictly inside the arc on ONE grid round the centre
     (STEPS_PER_TURN a turn, halved for a short arc until it has three):
@@ -95,7 +104,7 @@ def grid_angles(a0, sweep):
     slivers standing (Exercise 50)."""
     span = abs(sweep)
     sign = 1.0 if sweep > 0 else -1.0
-    step = 2 * math.pi / STEPS_PER_TURN
+    step = 2 * math.pi / steps_per_turn()
     while True:
         k0 = math.floor(a0 / step)
         out = []

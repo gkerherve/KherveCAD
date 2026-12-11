@@ -95,10 +95,13 @@ _FACES_MAX = 64                 # sketch are asked for many times an edit
 
 
 def _faces_key(shapes, any_state):
+    from . import mesh
     try:
-        return (bool(any_state), tuple(
+        # (the segment count asked for: the true-circle mass samples the
+        # same sketch finer and must not get the screen's faces back)
+        return (bool(any_state), mesh._FN_OVERRIDE, tuple(
             (s.type, repr(sorted(s.params.items())), s.visible,
-             tuple(_faces_key(s.children, True)[1]) if s.children else ())
+             tuple(_faces_key(s.children, True)[2]) if s.children else ())
             for s in shapes))
     except Exception:
         return None

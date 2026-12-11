@@ -215,3 +215,17 @@ def test_one_undo_takes_back_the_whole_feature(setup):
              {"do": "wait", "seconds": 0.3}])
     assert "difference" not in _types(w)      # the whole cut went
     assert "circle" in _types(w)              # its sketch stays
+
+
+def test_a_sketched_sphere_weighs_like_a_true_sphere(setup):
+    """The revolved R30 half disc (arc + axis line, a Regions) must reach
+    the true sphere's volume in the true-circle mass, not its 72-gon's."""
+    import math
+    w, ex = setup
+    _sphere_by_mouse(ex)
+    part = next(n for n in w.model.root.children if n.type == "component")
+    out = ex.execute("mass_properties", {"node_id": part.id,
+                                         "density_kg_m3": 1000})
+    true = 4.0 / 3.0 * math.pi * 20.0 ** 3        # arc from y 10 to 50
+    vol = out.get("volume_mm3") or out.get("volume")
+    assert abs(vol - true) / true < 0.0005, (vol, true)
