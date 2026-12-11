@@ -916,7 +916,10 @@ def describe(win):
                             if b.isVisible() and b.text()]})
     tree = win.builder.active_tree()
     try:
-        sketching = bool(sketch_mode.active(win))
+        # a sketch OPEN (2D, or drawn in the 3D view) — not "this style
+        # has one canvas", which is always true in the SolidWorks style
+        sketching = bool(sketch_mode.sketching(win)
+                         or sketch_mode._in_3d(win))
     except Exception:
         sketching = False
     return {

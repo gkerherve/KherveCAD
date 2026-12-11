@@ -574,6 +574,15 @@ def press(scene, event):
         return
     node, name, k = hit
     if picks and node.parent is not picks[0][0].parent:
+        # a line / point of ANOTHER sketch (the plate's edge, 2026-12-11):
+        # a fixed Reference copy of it in this sketch, as a Smart
+        # Dimension makes — SolidWorks relates to outside geometry so
+        copy = _reference_copy(scene, hit, picks[0][0].parent) \
+            if _editable(picks[0]) else None
+        if copy is not None:
+            hit = copy
+            node, name, k = hit
+    if picks and node.parent is not picks[0][0].parent:
         scene.status.emit("Constraints join shapes of one group: pick a "
                           "shape beside the first.")
         return

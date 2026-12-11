@@ -1032,3 +1032,30 @@ def test_smart_dimension_shows_and_takes_a_lines_midpoint(view):
     view.viewport().repaint()                      # the marker paints
     far = ui.pick(view.scene(), QPointF(-10, 20), midpoints=True)
     assert far[1] == "l"                           # the line elsewhere
+
+
+def test_a_relation_to_a_line_of_another_sketch(view):
+    """Parallel between a line and the plate sketch's edge (the thimble's
+    tube slope, 2026-12-11): it was refused — "Constraints join shapes of
+    one group". The other sketch's line comes in as a fixed Reference
+    edge, as a Smart Dimension does."""
+    m = view.scene().model
+    mine = m.add_node("union", {})
+    other = m.add_node("union", {})
+    a = m.add_node("line", dict(x1=0, y1=0, x2=40, y2=3), parent=mine)
+    edge = m.add_node("line", dict(x1=0, y1=30, x2=40, y2=20),
+                      parent=other)
+    view.scene().rebuild()
+    QApplication.processEvents()
+    view.set_tool(ui.tool_of("parallel"))
+    _click(view, 20, 1.5)                 # my line
+    _click(view, 20, 25)                  # the other sketch's edge
+    kinds = [r["kind"] for r in mine.params.get("constraints") or []]
+    assert "parallel" in kinds
+    assert any(c.name == "Reference edge" for c in mine.children)
+    da = (a.params["x2"] - a.params["x1"], a.params["y2"] - a.params["y1"])
+    de = (edge.params["x2"] - edge.params["x1"],
+          edge.params["y2"] - edge.params["y1"])
+    assert abs(da[0] * de[1] - da[1] * de[0]) < 1e-3 * math.hypot(*da) * \
+        math.hypot(*de)
+    assert edge.params["y1"] == 30 and edge.params["y2"] == 20   # untouched
