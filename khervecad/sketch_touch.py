@@ -117,6 +117,47 @@ def found(container, node):
             if hit and (hit[0], tuple(sorted(hit[1]))) not in have:
                 have.add((hit[0], tuple(sorted(hit[1]))))
                 out.append(hit)
+    # a straight line closing an arc end to end (a half disc to revolve)
+    # keeps the arc's centre ON it: typing the radius then moves the
+    # ends, as in SolidWorks, instead of bending the arc past a half
+    # circle (2026-12-11, the snow globe's R55 seat closed at 119)
+    for line, arc in _closing_pairs(container, node):
+        hit = ("point_on", [sc.ref_of(container, arc, "c"),
+                            sc.ref_of(container, line, "l")])
+        if (hit[0], tuple(sorted(hit[1]))) not in have:
+            have.add((hit[0], tuple(sorted(hit[1]))))
+            out.append(hit)
+    return out
+
+
+def _ends(node):
+    return sc._point(node, "p1", {}), sc._point(node, "p2", {})
+
+
+def _closing_pairs(container, node):
+    """(straight line, arc) pairs, one of them ``node``, sharing both
+    ends, the arc's centre on the line."""
+    if node.type != "line":
+        return []
+    out = []
+    for other in container.children:
+        if other is node or other.type != "line" or \
+                other.params.get("modifier") == "*":
+            continue
+        line, arc = (node, other) if not node.params.get("bulge") \
+            else (other, node)
+        if line.params.get("bulge") or not arc.params.get("bulge"):
+            continue
+        try:
+            a, b = _ends(line)
+            c, d = _ends(arc)
+            (cx, cy), _r = sc._circle(arc, "o", {})
+        except (KeyError, ValueError, IndexError, TypeError):
+            continue
+        same = (math.dist(a, c) < TOL and math.dist(b, d) < TOL) or \
+            (math.dist(a, d) < TOL and math.dist(b, c) < TOL)
+        if same and _on_segment((cx, cy), a, b):
+            out.append((line, arc))
     return out
 
 

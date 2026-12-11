@@ -252,3 +252,32 @@ def test_the_extrude_window_takes_a_draft_angle(setup):
     want = (20 - 2 * 5 * math.tan(math.radians(20))) / 20
     assert abs(float(ext.params["scale"]) - want) < 1e-6
     assert ext.params["draft"] == 20
+
+
+def test_r55_on_a_half_disc_keeps_it_a_half_circle(setup):
+    w, ex = setup
+    run(ex, [{"do": "tab", "name": "Sketch"},
+             {"do": "press", "button": "create_sketch"},
+             {"do": "click", "in": "3d", "plane": "Front"},
+             {"do": "frame", "rect": [-80, 0, 160, 150]},
+             {"do": "press", "button": "arc_center"},
+             {"do": "click", "in": "sketch", "at": [0, 70]},
+             {"do": "click", "in": "sketch", "at": [0, 20]},
+             {"do": "click", "in": "sketch", "at": [0, 120]},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "press", "button": "line"},
+             {"do": "click", "in": "sketch", "at": [0, 120]},
+             {"do": "click", "in": "sketch", "at": [0, 20]},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "values", "list": ["55"]},
+             {"do": "press", "button": "con_dimension"},
+             {"do": "click", "in": "sketch",
+              "on": {"shape": "Line 1", "entity": "o"}},
+             {"do": "click", "in": "sketch", "at": [75, 120]},
+             {"do": "key", "key": "Escape", "in": "sketch"}])
+    arc = next(n for n in w.model.root.walk()
+               if n.type == "line" and n.params.get("bulge"))
+    p = arc.params
+    chord = ((p["x2"] - p["x1"]) ** 2 + (p["y2"] - p["y1"]) ** 2) ** 0.5
+    assert abs(chord - 110) < 1e-3
+    assert abs(abs(float(p["bulge"])) - 1) < 1e-6
