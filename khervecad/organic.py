@@ -670,7 +670,8 @@ def tess(node, env, color, sel, selected):
         # original's row the original only — the copy is lit when the
         # Mirror or something above it is selected, never because what
         # it copies is
-        mirror_sel = t == "symmetry" and node.id in sel
+        mirror_sel = (t == "symmetry" and node.id in sel
+                      and not mesh.WHOLE)      # (a mass wants it all)
         kids = mesh._children_mesh(node, env, color, sel,
                                    False if mirror_sel else selected)
         if t == "paint":

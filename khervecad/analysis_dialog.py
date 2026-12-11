@@ -34,7 +34,7 @@ def part_tris(window, nodes):
     fn = window.model.effective_fn()
     ids = {n.id for n in nodes}
     with window._isolated_frame(iso):
-        tris = mesh.selected_world_tris(root, ids, fn=fn)
+        tris = mesh.selected_world_tris(root, ids, fn=fn, whole=True)
     approx = any(mesh.approximates(n) for n in nodes)
     return tris, approx
 

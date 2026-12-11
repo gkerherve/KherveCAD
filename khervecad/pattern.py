@@ -333,7 +333,7 @@ def tess(node, env, color, sel, selected):
     of them, so that we can understand how it is done"); something above
     the pattern lights it all."""
     from . import mesh
-    own = node.id in sel
+    own = node.id in sel and not mesh.WHOLE    # (a mass wants it all)
     kids = mesh._children_mesh(node, env, color, sel,
                                False if own else selected)
     if not kids:

@@ -1480,8 +1480,15 @@ def tessellate_colored(node: CadNode, env=None, fn=None, detail=None):
         _clear_refs()
 
 
+#: True while a selection pass wants the WHOLE of each selected node (a
+#: mass, a volume) rather than what its highlight shows: a selected
+#: Pattern / Mirror lights only its copies (2026-12-11: a pattern's mass
+#: was its original alone)
+WHOLE = False
+
+
 def selected_world_tris(node: CadNode, sel_ids, env=None, detail=None,
-                        fn=None):
+                        fn=None, whole=False):
     """World-space triangles belonging to any node whose id is in
     *sel_ids* — used to highlight the selected object in both views.
     Ancestor transforms are already applied, so the triangles land
@@ -1491,7 +1498,9 @@ def selected_world_tris(node: CadNode, sel_ids, env=None, detail=None,
     sel = frozenset(sel_ids)
     if not sel:
         return []
+    global WHOLE
     _DETAIL = detail
+    WHOLE = bool(whole)
     _set_fn(fn)
     _set_refs(node)
     try:
@@ -1512,6 +1521,7 @@ def selected_world_tris(node: CadNode, sel_ids, env=None, detail=None,
         return out
     finally:
         _DETAIL = None
+        WHOLE = False
         _set_fn(None)
         _clear_refs()
 
