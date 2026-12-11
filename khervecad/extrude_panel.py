@@ -533,7 +533,8 @@ def show(window, tool):
                  changed(lambda v: _set_offset(window, ext, v)),
                  minimum=-100000.0)
     panel.number("height", "Distance", _num(ext.params.get("height"), 10),
-                 changed(lambda v: model.set_param(ext, "height", v)),
+                 changed(lambda v: (model.set_param(ext, "height", v),
+                                    follow_draft(model, ext))),
                  minimum=0.01)
     panel.number("height2", "Distance 2",
                  _num(ext.params.get("height2"), 0),
@@ -545,6 +546,13 @@ def show(window, tool):
                  changed(lambda v: model.set_param(ext, "twist", v)),
                  suffix="°", minimum=-100000.0, maximum=100000.0,
                  step=15.0, decimals=1)
+    # SolidWorks' Draft On/Off: the sides lean in (out for a negative
+    # angle) by that angle — the top scaled to match (2026-12-11, the
+    # snow globe's base: a 20 degree drafted block)
+    panel.number("draft", "Draft", _num(ext.params.get("draft"), 0),
+                 changed(lambda v: set_draft(model, ext, v)),
+                 suffix="°", minimum=-60.0, maximum=60.0, step=1.0,
+                 decimals=2)
     panel.number("scale", "Scale (top)", _num(ext.params.get("scale"), 1),
                  changed(lambda v: model.set_param(ext, "scale", v)),
                  suffix="", minimum=0.0, maximum=10000.0, step=0.1,
@@ -598,6 +606,7 @@ def refresh(window):
     panel.set_value("flip", is_flipped(ext))
     panel.show_row("flip", is_cut(ext) and _regions_of(ext) is not None)
     panel.set_value("twist", _num(ext.params.get("twist"), 0))
+    panel.set_value("draft", _num(ext.params.get("draft"), 0))
     panel.set_value("scale", _num(ext.params.get("scale"), 1))
     kind = ext.params.get("extent") or ""
     panel.fields["height"].setEnabled(kind in ("", "mid_plane"))
@@ -636,3 +645,46 @@ def busy(window):
     """True while the window applies one of its own changes."""
     panel = _panel(window)
     return panel is not None and getattr(panel, "busy", False)
+
+
+# ------------------------------------------------------------- draft
+def draft_scale(ext, angle, height=None):
+    """The top scale that leans the profile's sides in by *angle*
+    degrees over the extrude's height: exact for a square or circle
+    centred on the sketch's origin (the profile's narrower side else)."""
+    import math
+    from . import mesh
+    loops = [o for o in mesh.collect_outlines(ext) if len(o) >= 3]
+    if not loops:
+        return None
+    xs = [x for lp in loops for x, _ in lp]
+    ys = [y for lp in loops for _, y in lp]
+    width = min(max(xs) - min(xs), max(ys) - min(ys))
+    h = _num(ext.params.get("height") if height is None else height, 0)
+    if width <= 0 or h <= 0:
+        return None
+    return max((width - 2.0 * h * math.tan(math.radians(angle))) / width,
+               0.0)
+
+
+def set_draft(model, ext, angle):
+    """Draft *angle* on the extrude: kept as params["draft"] (so a new
+    height keeps the angle, `follow_draft`) and written as its scale."""
+    angle = float(angle or 0.0)
+    if not angle:
+        ext.params.pop("draft", None)
+        model.set_param(ext, "scale", 1.0)
+        return
+    ext.params["draft"] = angle
+    s = draft_scale(ext, angle)
+    if s is not None:
+        model.set_param(ext, "scale", round(s, 9))
+
+
+def follow_draft(model, ext):
+    """The height changed: the drafted top follows it."""
+    angle = _num(ext.params.get("draft"), 0)
+    if angle:
+        s = draft_scale(ext, angle)
+        if s is not None and abs(_num(ext.params.get("scale"), 1) - s) > 1e-9:
+            model.set_param(ext, "scale", round(s, 9))

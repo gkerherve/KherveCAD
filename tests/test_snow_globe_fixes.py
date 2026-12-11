@@ -229,3 +229,26 @@ def test_a_sketched_sphere_weighs_like_a_true_sphere(setup):
     true = 4.0 / 3.0 * math.pi * 20.0 ** 3        # arc from y 10 to 50
     vol = out.get("volume_mm3") or out.get("volume")
     assert abs(vol - true) / true < 0.0005, (vol, true)
+
+
+def test_the_extrude_window_takes_a_draft_angle(setup):
+    import math
+    w, ex = setup
+    run(ex, [{"do": "tab", "name": "Sketch"},
+             {"do": "press", "button": "create_sketch"},
+             {"do": "click", "in": "3d", "plane": "Top"},
+             {"do": "press", "button": "rect_center"},
+             {"do": "click", "in": "sketch", "at": [0, 0]},
+             {"do": "click", "in": "sketch", "at": [10, 10]},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "tab", "name": "Features"},
+             {"do": "press", "button": "linear_extrude"},
+             {"do": "type", "field": "height", "text": "10"},
+             {"do": "type", "field": "draft", "text": "20"},
+             {"do": "type", "field": "height", "text": "5"},
+             {"do": "ok"}])
+    ext = next(n for n in w.model.root.walk() if n.type == "linear_extrude")
+    want = (20 - 2 * 5 * math.tan(math.radians(20))) / 20
+    assert abs(float(ext.params["scale"]) - want) < 1e-6
+    assert ext.params["draft"] == 20
