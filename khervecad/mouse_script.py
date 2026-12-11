@@ -91,27 +91,46 @@ def _plain(text):
 
 
 class _Pointer(QWidget):
-    """The drawn pointer over the window, so the clicks can be watched."""
+    """The drawn pointer, so the clicks can be watched.
+
+    A small window of its own floating over the main one, not a child
+    covering it: a transparent child made every glide step repaint
+    whatever lay beneath — the whole 3D view, ~0.5 s a frame on a real
+    part — so the pointer jerked across the screen. Moving a window
+    repaints nothing under it."""
+
+    SIZE = 64          # px square; the tip sits at its centre
+    TIP = SIZE // 2
 
     def __init__(self, win):
-        super().__init__(win)
+        super().__init__(None, Qt.ToolTip | Qt.FramelessWindowHint
+                         | Qt.WindowStaysOnTopHint
+                         | Qt.WindowDoesNotAcceptFocus)
+        self.win = win
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.setAttribute(Qt.WA_NoSystemBackground)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.pos_ = QPoint(win.width() // 2, win.height() // 2)
         self.ring = 0.0
-        self.setGeometry(win.rect())
+        self.resize(self.SIZE, self.SIZE)
+        self.place()
         self.show()
-        self.raise_()
+
+    def place(self):
+        """Put the tip over pos_ (window coordinates of the main one)."""
+        self.move(self.win.mapToGlobal(self.pos_)
+                  - QPoint(self.TIP, self.TIP))
 
     def paintEvent(self, _event):
         from .tutorial_video import pointer_path
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
+        tip = QPointF(self.TIP, self.TIP)
         if self.ring > 0.0:
             r = 6 + 22 * (1.0 - self.ring)
             p.setPen(QPen(QColor(255, 140, 0, int(230 * self.ring)), 3))
-            p.drawEllipse(QPointF(self.pos_), r, r)
-        p.translate(self.pos_)
+            p.drawEllipse(tip, r, r)
+        p.translate(tip)
         p.setPen(QPen(QColor(255, 255, 255), 1.6))
         p.setBrush(QColor(20, 20, 20))
         p.drawPath(pointer_path())
@@ -140,15 +159,19 @@ class Player:
 
     def _show(self):
         if self.pointer is not None:
+            ring = self.pointer.ring
             self.pointer.pos_ = QPoint(self.pos)
-            self.pointer.setGeometry(self.win.rect())
+            self.pointer.place()
             self.pointer.raise_()
-            self.pointer.update()
+            if ring != getattr(self.pointer, "_painted_ring", None):
+                self.pointer._painted_ring = ring
+                self.pointer.update()
 
     def close(self):
         self.timer.stop()
         if self.pointer is not None:
             self.pointer.hide()
+            self.pointer.close()
             self.pointer.deleteLater()
             self.pointer = None
 
