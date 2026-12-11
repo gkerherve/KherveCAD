@@ -610,3 +610,25 @@ def test_a_picked_face_does_not_run_on_round_a_turn(app):
                                       0), (0, 0, 1), (0, -1, 0), 90, True)]
     run = fillet.chain(edges, edges[0], fillet.FACE_TURN)
     assert len(run["edges"]) == 1
+
+
+def test_the_cut_preview_is_kept_between_asks(app, monkeypatch):
+    """The window asks for the same fillet preview several times after
+    one edit (3D, selection, 2D, mass bar): the boolean and its weld run
+    once, and a new radius runs them again."""
+    from khervecad import csg
+    if not csg.available():
+        pytest.skip("needs Manifold")
+    doc, cube = _box()
+    node = doc.wrap_nodes([cube], "fillet")
+    node.params.update(radius=4.0, edges=[[0, 0, 20, 40, 0, 20]])
+    calls = []
+    real = csg.boolean
+    monkeypatch.setattr(csg, "boolean",
+                        lambda *a, **k: calls.append(1) or real(*a, **k))
+    first = mesh.tessellate(doc.root)
+    again = mesh.tessellate(doc.root)
+    assert len(calls) == 1 and _volume(first) == pytest.approx(_volume(again))
+    node.params["radius"] = 6.0
+    smaller = mesh.tessellate(doc.root)
+    assert len(calls) == 2 and _volume(smaller) < _volume(first)

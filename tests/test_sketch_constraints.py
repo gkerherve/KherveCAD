@@ -1059,3 +1059,25 @@ def test_a_relation_to_a_line_of_another_sketch(view):
     assert abs(da[0] * de[1] - da[1] * de[0]) < 1e-3 * math.hypot(*da) * \
         math.hypot(*de)
     assert edge.params["y1"] == 30 and edge.params["y2"] == 20   # untouched
+
+
+def test_a_solved_sketch_does_not_wander_on_other_edits(app):
+    """A sketch within OK_TOL of its rows is left as it is: re-solved on
+    every edit anywhere it moved by a few nanometres each time, and each
+    move rebuilt the whole part again (a fillet radius change took a
+    minute on the thimble)."""
+    m = DocumentModel()
+    a, b = _lines(m)
+    r = m.root
+    sc.add(m, r, "coincident", [_ref(m, a, "p2"), _ref(m, b, "p1")])
+    sc.add(m, r, "horizontal", [_ref(m, a, "l")])
+    a.params["y2"] += 3e-5                  # solved, but not under TOL
+    before = (dict(a.params), dict(b.params))
+    moved = []
+    m.node_changed.connect(moved.append)
+    sc.refresh(m)
+    assert (dict(a.params), dict(b.params)) == before
+    assert moved == []
+    a.params["y2"] += 1.0                   # a real change is still solved
+    sc.refresh(m, {a.id})
+    assert abs(a.params["y1"] - a.params["y2"]) < 1e-4

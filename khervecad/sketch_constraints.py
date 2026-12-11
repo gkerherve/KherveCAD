@@ -55,6 +55,7 @@ except ImportError:                     # pragma: no cover
 KEY = "constraints"
 SHAPES = ("line", "rect", "circle", "polygon")
 TOL = 1e-6
+OK_TOL = 1e-4      # mm: a sketch this close to its rows counts as solved
 MAX_ITER = 60
 #: a shape pulled by a relation MOVES before it resizes (the user: a
 #: square dimensioned from the plate's top was squashed, not moved)
@@ -557,6 +558,7 @@ def solve(container, rs=None, prefer=(), env=None, write=True, dof=True,
     if not len(x):
         return dict(ok=bool(np.all(np.abs(f) < TOL)), residual=0.0,
                     dof=0, redundant=0, moved=[])
+    err0 = float(np.max(np.abs(f))) if len(f) else 0.0
     lam = 1e-9
     for _ in range(MAX_ITER):
         err = float(np.max(np.abs(f))) if len(f) else 0.0
@@ -583,9 +585,9 @@ def solve(container, rs=None, prefer=(), env=None, write=True, dof=True,
         rank = int(np.linalg.matrix_rank(J, tol=1e-7)) if J.size else 0
     else:
         rank = len(x)
-    if err < 1e-4 and _collapsed(container, rs, dict(zip(keys, x))):
+    if err < OK_TOL and _collapsed(container, rs, dict(zip(keys, x))):
         err = float("inf")      # met only by shrinking a shape to nothing
-    report = dict(ok=err < 1e-4, residual=err, dof=len(x) - rank,
+    report = dict(ok=err < OK_TOL, residual=err, dof=len(x) - rank,
                   redundant=len(f) - rank, moved=[])
     if dof and len(x) - rank > 0:
         # HOW it can still move (sketch_lock): the null space of J
@@ -599,7 +601,12 @@ def solve(container, rs=None, prefer=(), env=None, write=True, dof=True,
                               for v in null]
         except Exception:
             pass
-    if report["ok"] and write:
+    # a sketch that already met its rows (within what counts as solved)
+    # stays as it is: a few that the solver cannot bring under TOL made
+    # it wander by up to 40 nm on EVERY edit anywhere, each wander a
+    # node_changed that rebuilt the whole part again (a fillet's radius
+    # change on the thimble froze the window for a minute)
+    if report["ok"] and write and err0 >= OK_TOL:
         for (nid, path), v, v0 in zip(keys, x, x0):
             if abs(v - v0) > 1e-9:
                 _set(by_id[nid], path, v)

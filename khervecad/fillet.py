@@ -1323,7 +1323,13 @@ def baked(node, env) -> dict:
     fn = mesh._FN_OVERRIDE
     if fn is None:
         fn = model_mod._FN_OVERRIDE
-    key = json.dumps([document.node_to_dict(node), fn,
+    # what compute() writes back (where each pick sits, the faces'
+    # names) is not an input: keyed on it, the first bake changed the
+    # key and every later ask baked the fillet again
+    own = document.node_to_dict(node)
+    own["params"] = {k: v for k, v in own.get("params", {}).items()
+                     if k not in (PLACES, NAMES)}
+    key = json.dumps([own, fn,
                       sorted((k, repr(v)) for k, v in env.items())],
                      sort_keys=True, default=str)
     hit = _CACHE.get(key)
@@ -1363,6 +1369,7 @@ def baked(node, env) -> dict:
                          names=names, named=named)
         result["cut_polys"] = [bake.to_polyhedron(t) for t in result["cuts"]]
         result["add_polys"] = [bake.to_polyhedron(t) for t in result["adds"]]
+        result["key"] = key
         hit = _CACHE[key] = result
         while len(_CACHE) > _CACHE_SIZE:
             _CACHE.pop(next(iter(_CACHE)))
@@ -1462,11 +1469,21 @@ def tess(node, env, color, sel, selected):
     fails, the cuts are left to the exact OpenSCAD render, as for any
     difference."""
     from . import csg, mesh
-    out = list(mesh._children_mesh(node, env, color, sel, selected))
     try:
         result = baked(node, env)
     except Exception:
-        return out
+        return list(mesh._children_mesh(node, env, color, sel, selected))
+    # the cut, its weld and the open-edge count cost seconds on a big
+    # part and the window asks for the same preview many times after
+    # one edit (3D, selection, 2D view, mass bar): keep the last few
+    if result["cuts"] and csg.available():
+        ckey = (result.get("key"), repr(color), bool(selected),
+                frozenset(sel or ()), mesh._DETAIL, mesh._FN_OVERRIDE)
+        hit = _TESS.get(ckey)
+        if hit is not None:
+            _TESS[ckey] = _TESS.pop(ckey)
+            return list(hit)
+    out = list(mesh._children_mesh(node, env, color, sel, selected))
     if result["cuts"] and csg.available():
         tools = [row for body in result["cuts"]
                  for row in mesh._emit(body, color, selected)]
@@ -1489,7 +1506,15 @@ def tess(node, env, color, sel, selected):
                 else cut
     for body in result["adds"]:
         out.extend(mesh._emit(body, color, selected))
+    if result["cuts"] and csg.available() and node.id not in csg.FAILED:
+        _TESS[ckey] = list(out)
+        while len(_TESS) > _TESS_SIZE:
+            _TESS.pop(next(iter(_TESS)))
     return out
+
+
+_TESS = {}
+_TESS_SIZE = 8
 
 
 def uses_booleans(node) -> bool:
