@@ -165,3 +165,26 @@ def test_files_named_on_the_command_line_are_opened(tmp_path):
     f = tmp_path / "a.kcad"
     f.write_text("{}")
     assert startup_files(["-psn_0_1", str(f), "missing.kcad"]) == [str(f)]
+
+
+def test_a_cut_undone_can_be_made_again_on_the_same_sketch(setup):
+    w, ex = setup
+    _sphere_by_mouse(ex)
+    steps = [{"do": "tab", "name": "Features"},
+             {"do": "press", "button": "extruded_cut"},
+             {"do": "choose", "field": "extent", "text": "Through All - Both"},
+             {"do": "ok"}]
+    run(ex, [{"do": "key", "key": "Escape", "in": "3d"},
+             {"do": "tab", "name": "Sketch"},
+             {"do": "tree", "name": "Top Plane"},
+             {"do": "press", "button": "create_sketch"},
+             {"do": "wait", "seconds": 1.0},
+             {"do": "press", "button": "circle"},
+             {"do": "click", "in": "sketch", "at": [0, 0]},
+             {"do": "click", "in": "sketch", "at": [5, 0]},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "key", "key": "Escape", "in": "sketch"}] + steps)
+    assert "difference" in _types(w)
+    run(ex, [{"do": "press", "button": "undo"}, {"do": "wait", "seconds": 0.3}]
+        + steps[1:])
+    assert "difference" in _types(w)

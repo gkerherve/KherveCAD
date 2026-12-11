@@ -1019,9 +1019,13 @@ def last_sketch(window):
     # ... and only a sketch DRAWN here, by hand: an old loose shape (a
     # program's, a file's) still gets the toggles to choose with
     drawn = getattr(window, "_last_drawn", None)
-    if drawn is None or drawn.parent is None or \
-            id(drawn.parent) not in parents:
+    if drawn is None:
         return []
+    if drawn.parent is None or id(drawn.parent) not in parents:
+        # an undo rebuilt the tree (new nodes): the same shape by name
+        name = getattr(drawn, "name", None)
+        if not name or not any(n.name == name for n in shapes):
+            return []
     return shapes
 
 
