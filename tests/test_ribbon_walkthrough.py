@@ -59,8 +59,14 @@ def test_every_tool_of_the_four_tabs_says_how_to_use_it(win):
     """Not just a name and a line: numbered steps, on every tool."""
     bare = []
     for act in _actions(win, TABS):
-        key = act.property("kc_paint") or act.data()
-        tip = tooltips.TIPS.get(key) if isinstance(key, str) else None
+        # the help is under the action's own key, or under its icon's
+        # (a menu command painted on the ribbon): Surface Edit's tools
+        # carry "surface_trim" with icon "srf_trim"
+        tip = None
+        for key in (act.property("kc_paint"), act.data()):
+            if isinstance(key, str) and key in tooltips.TIPS:
+                tip = tooltips.TIPS[key]
+                break
         if not (tip and len(tip) > 2 and tip[2]):
             bare.append(act.text())
     assert not bare, bare
