@@ -130,9 +130,13 @@ def _with_cavities(pieces):
 def _outward(hole):
     """A cavity shell as the solid it encloses (triangles reversed)."""
     mesh = hole.to_mesh64()
-    mesh.tri_verts = np.ascontiguousarray(
-        np.asarray(mesh.tri_verts)[:, ::-1])
-    return _m.Manifold(mesh)
+    # (Mesh64 is read-only: a new one, not an assignment — that raised on
+    # every body with a closed cavity inside, 2026-12-11)
+    return _m.Manifold(_m.Mesh64(
+        vert_properties=np.array(mesh.vert_properties, dtype=np.float64,
+                                 order="C"),
+        tri_verts=np.array(np.asarray(mesh.tri_verts)[:, ::-1],
+                           dtype=np.uint64, order="C")))
 
 
 def to_rows(solid, palette):

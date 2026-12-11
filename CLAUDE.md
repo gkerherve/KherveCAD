@@ -6459,7 +6459,9 @@ into a new module and import.
                        tab, press (action data key or name), click / drag
                        (3D world point, main plane by name, pixel, 2D
                        sketch mm), values, type / choose / check / box / ok
-                       / cancel on the open ToolPanel, tree, key, answer,
+                       / cancel on the open ToolPanel, prop (a value typed
+                       into the Properties panel of the selected node, a
+                       polygon point by row / col), tree, key, answer,
                        frame, fit, wait. A value box or question a click
                        opens runs its own event loop, so the click would
                        never return: a 60 ms timer (`_watch`) types the

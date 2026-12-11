@@ -428,6 +428,8 @@ class Player:
             self.answers.append(str(step.get("button") or ""))
         elif do == "type":
             self._type(step)
+        elif do == "prop":
+            self._prop(step)
         elif do == "choose":
             combo = self._field(step["field"])
             if not isinstance(combo, QComboBox):
@@ -510,6 +512,55 @@ class Player:
             QTest.keyClicks(edit, ch)
             if self.speed:
                 QTest.qWait(int(40 / self.speed))
+        QTest.keyClick(edit, Qt.Key_Return)
+        self.wait(PAUSE)
+
+    def _prop(self, step):
+        """Type a value into the Properties panel of the selected node:
+        {field, text}, or a polygon's point {field: 'points', row, col}."""
+        panel = self.win.properties
+        key = str(step.get("field") or "")
+        editors = getattr(panel, "_editors", {})
+        editor = editors.get(key)
+        if editor is None:
+            want = _plain(key)
+            editor = next((e for k, e in editors.items()
+                           if _plain(k) == want), None)
+        if editor is None:
+            raise ScriptError(
+                f"Properties has no field '{key}' for the selected node; "
+                f"it has: {', '.join(sorted(editors)) or 'nothing'}")
+        text = str(step.get("text", ""))
+        table = getattr(editor, "table", None)
+        if table is not None:
+            row, col = int(step.get("row", 0)), int(step.get("col", 0))
+            item = table.item(row, col)
+            if item is None:
+                raise ScriptError(f"'{key}' has no cell {row}, {col}")
+            panel.ensureWidgetVisible(editor)
+            table.scrollToItem(item)
+            spot = table.visualItemRect(item).center()
+            self.click(table.viewport(), spot)
+            self.click(table.viewport(), spot, double=True)
+            edit = QApplication.focusWidget()
+            if not isinstance(edit, QLineEdit):
+                raise ScriptError(f"the cell {row}, {col} did not open")
+            edit.selectAll()
+            QTest.keyClicks(edit, text)
+            QTest.keyClick(edit, Qt.Key_Return)
+            self.wait(PAUSE)
+            return
+        panel.ensureWidgetVisible(editor)
+        if isinstance(editor, QCheckBox):
+            if editor.isChecked() != bool(step.get("on", True)):
+                self.click(editor)
+            return
+        edit = editor.lineEdit() if hasattr(editor, "lineEdit") and \
+            editor.lineEdit() is not None else editor
+        self.click(edit)
+        if hasattr(edit, "selectAll"):
+            edit.selectAll()
+        QTest.keyClicks(edit, text)
         QTest.keyClick(edit, Qt.Key_Return)
         self.wait(PAUSE)
 

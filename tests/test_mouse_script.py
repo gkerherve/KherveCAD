@@ -125,3 +125,35 @@ def test_the_pointer_is_gone_afterwards(setup):
     QApplication.processEvents()
     assert not [w for w in win.findChildren(mouse_script._Pointer)
                 if w.isVisible()]
+
+
+def test_properties_are_typed_into(setup):
+    """`prop` types a value into the Properties panel of the selected
+    node — here the extrude's depth and one point of a polygon."""
+    win, ex = setup
+    out = ex.execute("mouse_script", {"speed": 0, "steps": BOSS + [
+        {"do": "tree", "name": "Linear extrude 1"},
+        {"do": "prop", "field": "height", "text": "20"}]})
+    assert out["completed"], out.get("stopped")
+    assert ex.execute("mass_properties", {})["volume_mm3"] == \
+        pytest.approx(88 * 50 * 20, rel=1e-6)
+    bad = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "prop", "field": "no_such", "text": "1"}]})
+    assert "Properties has no field" in bad["steps"][0]["error"]
+
+
+def test_a_cavity_shell_is_turned_outward():
+    """csg._outward: Manifold's Mesh64 is read-only, so the reversed
+    shell is a new mesh (assigning raised on every body with a closed
+    cavity, which broke the Extrude window's Cut on a hollow part)."""
+    m = pytest.importorskip("manifold3d")
+    import numpy as np
+    from khervecad import csg
+    cube = m.Manifold.cube([2, 2, 2])
+    mesh = cube.to_mesh64()
+    hole = m.Manifold(m.Mesh64(
+        vert_properties=np.array(mesh.vert_properties, dtype=np.float64,
+                                 order="C"),
+        tri_verts=np.array(np.asarray(mesh.tri_verts)[:, ::-1],
+                           dtype=np.uint64, order="C")))
+    assert csg._outward(hole).volume() == pytest.approx(8.0)
