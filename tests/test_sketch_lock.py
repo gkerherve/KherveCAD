@@ -212,7 +212,8 @@ def test_a_sketchs_properties_say_what_it_is_locked_to(win):
     group = face_sketch.group_of(boss)
     win.builder.active_tree().select_nodes([group])
     QApplication.processEvents()
-    texts = [w.text() for w in win.findChildren(QLabel)]
+    texts = [w.text() + " " + w.toolTip()
+             for w in win.findChildren(QLabel)]
     assert any("on the part's edge" in t for t in texts)
 
 
@@ -243,3 +244,25 @@ def test_the_2d_sketch_shows_them_too(win):
         QTest.qWait(600)
     finally:
         toolbar_style.apply(win, "KherveCAD")
+
+
+def test_a_feature_round_others_shows_no_sketch_of_theirs():
+    """A Fillet round the whole part is not 'locked to' the first boss's
+    sketch (2026-12-11, the user)."""
+    from khervecad import sketch_constraints as sc
+    from khervecad import sketch_lock
+    from khervecad.model import CadNode
+    sketch = CadNode("union", name="Sketch")
+    sketch.params[sc.KEY] = [{"kind": "fix", "refs": ["0.c"],
+                              "at": [0.0, 0.0]}]
+    boss = CadNode("linear_extrude", name="Boss")
+    boss.params["feature_order"] = 1
+    boss.add(sketch)
+    fillet = CadNode("fillet", name="Fillet")
+    fillet.params["feature_order"] = 2
+    fillet.add(boss)
+    assert sketch_lock.container_of(boss) is sketch
+    assert sketch_lock.container_of(fillet) is None
+    assert sketch_lock.short(dict(dof=7, defined=False, ties=[],
+                                  free=[])) == \
+        "Under defined (7 DOF, not tied to the part)"

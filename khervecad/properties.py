@@ -575,7 +575,10 @@ class PropertiesPanel(QScrollArea):
             from . import sketch_lock
             try:
                 info = sketch_lock.of(self.model, self.node)
-                self._locked.setText(sketch_lock.text(info) if info else "")
+                self._locked.setText(sketch_lock.short(info) if info
+                                     else "")
+                self._locked.setToolTip(sketch_lock.text(info) if info
+                                        else "")
             except Exception:
                 self._locked.setText("")
         self._updating = False

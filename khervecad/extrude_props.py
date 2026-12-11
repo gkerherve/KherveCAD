@@ -152,7 +152,11 @@ def load(panel):
             info = sketch_lock.of(panel.model, node)
         except Exception:
             info = None
-        st["locked"].setText(
+        # one line; the whole story in its tooltip (2026-12-11, the user:
+        # "can it be shorter")
+        st["locked"].setText(sketch_lock.short(info) if info else
+                             "No relations")
+        st["locked"].setToolTip(
             sketch_lock.text(info) if info else
             "No relations: the sketch is only where it was drawn.")
     d = ep.direction_of(node)

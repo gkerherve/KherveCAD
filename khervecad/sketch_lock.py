@@ -45,9 +45,16 @@ def container_of(node):
         return None
     if node.params.get(sc.KEY):
         return node
-    for n in node.walk():
+    # its OWN sketch only: never one of another feature it wraps — a
+    # Fillet round the whole part showed the first boss's sketch as its
+    # lock (2026-12-11, the user)
+    todo = list(node.children)
+    while todo:
+        n = todo.pop(0)
         if n.params.get(sc.KEY):
             return n
+        if n.params.get("feature_order") is None:
+            todo.extend(n.children)
     return None
 
 
@@ -225,6 +232,17 @@ def of(model, node):
 def marker(info):
     """SolidWorks' prefix of an under defined sketch."""
     return "(-) " if info.get("dof") else ""
+
+
+def short(info):
+    """One line for the Properties row; `text` is its tooltip."""
+    if info.get("dof") is None:
+        return "Held by %s" % (_plural(len(info["ties"]), "relation")
+                               if info["ties"] else "nothing")
+    if info["defined"]:
+        return "Fully defined"
+    tied = "" if info["ties"] else ", not tied to the part"
+    return "Under defined (%d DOF%s)" % (info["dof"], tied)
 
 
 def text(info):
