@@ -4,15 +4,15 @@ On macOS the menu bar is the system's own, and it never shows tooltips,
 so the how-to text every tool has (`tooltips.TIPS`) stayed invisible,
 and an operation chosen with nothing selected only flashed a status-bar
 line — "nothing happens". The guide is a card floating in the bottom
-right of the main window, in three moods:
+right of the main window, in two moods:
 
 * hover — while a menu is open, the item under the mouse: what it does
   and how to use it (Help ▸ Show Help While Hovering Menus turns it off);
 * needs a selection — an operation chosen with nothing selected says so
   plainly, with an Apply button that lights up as soon as something is
   selected (in the tree or the 2D view);
-* applied — after an operation wraps the selection: what was made and
-  where its settings are (Properties).
+After the operation is applied the card closes: the status bar says
+what was made (a "Done" card did, until 2026-12-11).
 
 Copyright (C) 2026 Gwilherm Kerherve
 
@@ -30,8 +30,6 @@ from . import language, tooltips
 
 SETTING = "help/hover_menus"
 WIDTH = 380
-#: how long an "applied" note stays (ms); a hover card goes with the menu
-APPLIED_MS = 12000
 
 
 def hover_enabled():
@@ -163,32 +161,12 @@ class ToolGuide(QFrame):
         self._check_selection()
 
     def applied(self, op, node, wrapped=()):
-        """What *op* just made round *wrapped*, and where to change it."""
-        from .model import NODE_TYPES
-        self._poll.stop()
-        self.mode = "applied"
-        spec = NODE_TYPES.get(op, {})
-        labels = [label for _k, label, *_r in spec.get("schema", [])][:5]
-        if op == "linear_extrude":
-            # its Properties speak like the Extrude window (extrude_props)
-            labels = ["Direction", "End condition", "Distance",
-                      "Reverse direction", "Twist", "Scale"]
-        settings = ", ".join(labels)
-        what = tooltips.entry(op)[1]
-        html = language.tr(
-            "<p><b>{title}</b> now wraps <b>{name}</b> — the new "
-            "<b>{node}</b> is selected in the tree.</p><p>{what}</p>").format(
-            title=tooltips.entry(op)[0], node=node.name, what=what,
-            name=", ".join(n.name for n in wrapped[:3]) +
-            ("…" if len(wrapped) > 3 else "") if wrapped else "it")
-        if settings:
-            html += language.tr(
-                "<p>Change it in <b>Properties</b> (bottom left): "
-                "{settings}.</p>").format(settings=settings)
-        html += language.tr("<p style='color:#8a8a8a'>Ctrl+Z takes it "
-                            "off again.</p>")
-        self._show(language.tr("Done"), html)
-        self._hide_timer.start(APPLIED_MS)
+        """An operation just wrapped the selection: close the card.
+
+        It used to say "Done" with what was made for 12 s; the status
+        bar already says so and the card covered the 3D view after
+        every feature (2026-12-11, the user: not needed)."""
+        self.dismiss()
 
     def dismiss(self):
         self._poll.stop()

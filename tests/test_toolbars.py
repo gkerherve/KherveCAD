@@ -105,7 +105,7 @@ def test_group_action_wraps_the_selection(window):
 def test_tool_guide_helps_on_hover_and_without_a_selection(app):
     """macOS menus show no tooltips: the guide card does — while a menu
     item is hovered, when an operation needs a selection (with an Apply
-    that works once there is one), and after it is applied."""
+    that works once there is one), and goes once it is applied."""
     from khervecad.mainwindow import MainWindow
     w = MainWindow()
     w.resize(1200, 800)
@@ -126,7 +126,7 @@ def test_tool_guide_helps_on_hover_and_without_a_selection(app):
     g._check_selection()
     assert g.apply_btn.isEnabled()
     g.apply_btn.click()
-    assert g.mode == "applied" and "Cube" in g.body.text()
+    assert g.mode is None and not g.isVisible()   # no "Done" card
     assert any(n.type == "symmetry" for n in w.model.root.walk())
     w._dirty = False
     w.close()

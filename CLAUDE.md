@@ -5636,8 +5636,10 @@ into a new module and import.
                        Help ▸ Show Help While Hovering Menus), "Nothing
                        selected" with an Apply button that lights up once
                        something is selected (`_apply_operation` →
-                       `need_selection`), and "Done" after a wrap (what
-                       was wrapped, its Properties settings, Ctrl+Z).
+                       `need_selection`). No "Done" card after a wrap
+                       any more (2026-12-11, the user): it covered the
+                       3D view 12 s after every feature and only said
+                       what the status bar says; `applied` closes it.
                        Its slots never raise: an exception out of a Qt
                        callback aborts (it once did, in test windows).
   - `pngexport.py`   — **File ▸ Export PNG…** (Ctrl+Alt+E): pictures
