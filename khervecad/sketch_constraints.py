@@ -327,9 +327,15 @@ def _rim(container, row, vals):
             node, _name = entity(container, row["refs"][int(i)])
         except (KeyError, ValueError, IndexError):
             continue
-        if node.type != "circle":
-            continue
-        r = _f(node, "radius", vals, 0.0)
+        if node.type == "circle":
+            r = _f(node, "radius", vals, 0.0)
+        else:
+            # an ARC (a line with a bulge): its own circle's radius — the
+            # wire thimble's "35 TO TANGENT" runs to an R10 tip
+            arc = _arc_of(node, vals) if node.type == "line" else None
+            if arc is None:
+                continue
+            r = arc[2]
         total += r if cond == "max" else -r
     return total
 

@@ -293,3 +293,28 @@ def test_a_driven_linear_dimension_reads_in_brackets_in_3d(win):
         occlude=False)
     p.end()
     assert "(30)" in shown, shown
+
+
+def test_the_far_side_of_an_arc():
+    """Shift+click on an ARC (a fillet's R10 tip) dimensions to its far
+    side like a circle's: the wire thimble's "35 TO TANGENT"."""
+    m, g, (flat, arc) = _sketch(
+        ("line", dict(x1=52, y1=-9, x2=52, y2=9, width=0.2)),
+        ("line", dict(x1=79.4, y1=-9.655, x2=79.4, y2=9.655, width=0.2,
+                      bulge=0.766)))
+    cx, cy, r = sc._arc_of(arc, {})
+    assert r == pytest.approx(10.0, abs=0.01)
+    # the 2D tool hands the arc on as its centre point
+    chosen = [(arc, "c", "point"), (flat, "l", "line")]
+    rim = dim_more.rim_for(chosen, {id(arc): (cx + r, 0.0)})
+    assert rim == {"0": "max"}
+    sc.add(m, g, "fix", ["1.p1"])
+    sc.add(m, g, "fix", ["1.p2"])
+    sc.add(m, g, "radius", ["1.o"], 10.0)
+    sc.add(m, g, "vertical", ["0.l"])
+    cx, cy, r = sc._arc_of(arc, {})
+    assert sc.measure(g, "point_line", ["1.c", "0.l"], {
+        "rim": {"0": "max"}}) == pytest.approx(cx + r - 52, abs=0.01)
+    sc.add(m, g, "point_line", ["1.c", "0.l"], 35.0,
+           extra={"rim": {"0": "max"}})
+    assert flat.params["x1"] == pytest.approx(cx + r - 35, abs=1e-3)

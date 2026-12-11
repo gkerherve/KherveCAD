@@ -147,8 +147,9 @@ def rim_for(chosen, clicks):
         return out
     for i, pick in enumerate(chosen):
         at = clicks.get(id(pick[0]))
-        if at is None or pick[0].type != "circle":
-            continue
+        if at is None or not (pick[0].type == "circle" or (
+                pick[0].type == "line" and pick[1] in ("c", "o"))):
+            continue                     # a circle or an ARC (its centre)
         other = chosen[1 - i]
         try:
             c = sc._point(pick[0], "c", {})
