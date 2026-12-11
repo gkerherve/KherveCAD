@@ -323,6 +323,18 @@ class Player:
                     raise ScriptError(f"'{name}' is greyed out now")
                 self.click(b)
                 return "clicked"
+        # the views' own bars (zoom_in, zoom_out, focus, fit, hand on the
+        # 2D sketch; the 3D view's): their tooltips are rich text, so by
+        # key. "zoom_in" alone is the bar on show, the sketch's first.
+        from .viewnav import NavBar
+        bars = sorted((b for b in self.win.findChildren(NavBar)
+                       if b.isVisible()),
+                      key=lambda b: b.parent() is not self.win.view2d)
+        for bar in bars:
+            b = getattr(bar, "buttons", {}).get(want.replace(" ", "_"))
+            if b is not None and b.isVisible():
+                self.click(b)
+                return "clicked"
         if action is not None:
             raise ScriptError(
                 f"'{name}' has no button on screen now: open the ribbon "

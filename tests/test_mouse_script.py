@@ -232,3 +232,21 @@ def test_choose_object_picks_the_part_tab_object(setup):
         {"do": "choose", "field": "object", "text": "Bracket"}]})
     assert r["completed"], r
     assert tab.combo.currentText().endswith("Bracket")
+
+
+def test_press_reaches_the_sketch_bar_by_key(setup):
+    """The view bars' tooltips are rich text: `press` finds their
+    buttons by key (zoom_in, fit, focus) — to spread a crowded sketch."""
+    win, ex = setup
+    view = win.view2d
+    r = ex.execute("mouse_script", {"speed": 0, "picture": False, "steps": [
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"}]})
+    assert r["completed"], r
+    assert view.isVisible()
+    before = view.transform().m11()
+    r = ex.execute("mouse_script", {"speed": 0, "picture": False, "steps": [
+        {"do": "press", "button": "zoom_in"}]})
+    assert r["completed"], r
+    assert view.transform().m11() > before * 1.1
