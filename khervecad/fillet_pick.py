@@ -185,6 +185,7 @@ def start(window, node) -> bool:
 
     def arm():
         view.start_pick(on_pick, groups=[(node, world)], banner=banner(),
+                        ignore_miss=True,
                         labeler=labeler)
 
     arm()

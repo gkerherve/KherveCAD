@@ -918,7 +918,8 @@ class View3D(QWidget):
         event.accept()
 
     def start_pick(self, callback, groups=None, banner="",
-                   labeler=None, extend=None, done=True):
+                   labeler=None, extend=None, done=True,
+                   ignore_miss=False):
         """Enter pick mode: the next left click on the model picks a
         face or edge and *callback* receives its description (world
         coordinates); right click or Esc cancels. While armed, the
@@ -952,6 +953,11 @@ class View3D(QWidget):
         self.setCursor(Qt.CrossCursor)
         # (one click and it is over — a face to sketch on: no Done)
         self._show_pick_done(bool(done))
+        # ignore_miss: a click that misses the part (through a bore, just
+        # off its rim) is ignored, as in SolidWorks — it ended the fillet
+        # pick (2026-12-11, the thimble's R9 rims). Off by default: the
+        # plane pick and others read a miss themselves.
+        self._pick_ignore_miss = bool(ignore_miss)
         self.setMouseTracking(True)          # hover pre-highlight
         self.setFocus(Qt.OtherFocusReason)   # so Esc reaches us
         self.update()
@@ -1233,6 +1239,13 @@ class View3D(QWidget):
         groups = self._pick_groups
         # resolve before tearing pick state down (_pick_at reads groups)
         desc, key = self._pick_at(x, y)
+        if desc is None and getattr(self, "_pick_ignore_miss", False):
+            self._pick_cb = callback          # still armed
+            flash = getattr(self, "flash", None)
+            if flash is not None:
+                flash("Nothing there — click on the part, or Done / "
+                      "Esc to finish")
+            return
         self._end_pick_mode()
         if groups is None:
             callback(desc)
