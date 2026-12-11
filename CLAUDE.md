@@ -6460,11 +6460,24 @@ into a new module and import.
                        redrawn one a tick by a 350 ms timer when the mesh
                        serial, style, cut or their size changes, never
                        during a drag; a double-click on a pane turns the 3D
-                       view to it. Off, the grid's other row / column get
+                       view to it. A pane CLICK is the 3D view's own click from
+                       that pane's camera (same day, the user: "select the
+                       face plane from any of the views"): while a pick is
+                       armed or a 3D tool runs, `_Borrow` lends the pane's
+                       camera to the 3D view for one event (distance scaled
+                       by the two focal lengths, pixels mapped by their
+                       offset from the centre; plane_pick's polygons made
+                       for that camera; put back after unless the click
+                       turned the view, a sketch's turn-back kept the
+                       user's camera), and the pane draws the 3D view's
+                       overlay painters (planes, numbered faces, regions)
+                       and outlines the face under the cursor. Off, the grid's other row / column get
                        stretch 0 (an empty one still took half). Same day
                        the left column went from 474 to 320 px: the first
                        tab's three buttons are icons, the Main tab's
-                       segments box reads "$fn".
+                       segments box reads "$fn"; then to 250 px (the Object
+                       tab's combo on its own line above its buttons, the
+                       scope combos shrink, "Apply code" reads "Apply").
   - `mouse_script.py` — **mouse scripts** (2026-12-10, the user: HUMAN
                        SLOW mode by computer-use took half a minute a
                        click; "can it be done in the MCP"). MCP

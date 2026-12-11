@@ -1813,6 +1813,9 @@ class VariablesSheet(QWidget):
         self.scope_combo.setToolTip(language.tr(
             "Whose variables to show — the document's globals or one "
             "Object's own (module-local) variables"))
+        self.scope_combo.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.scope_combo.setMinimumContentsLength(6)
         self.scope_combo.currentIndexChanged.connect(self._scope_picked)
         scope_row.addWidget(self.scope_combo, 1)
         layout.addLayout(scope_row)
@@ -2143,12 +2146,15 @@ class BuilderPanel(QTabWidget):
         self.code_scope.setToolTip(language.tr(
             "Show / apply the whole program, or only the active "
             "Object's module"))
+        self.code_scope.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.code_scope.setMinimumContentsLength(6)
         self.code_scope.currentIndexChanged.connect(
             lambda _i: self.refresh_code(force=True))
         crow.addWidget(self.code_scope)
         crow.addStretch()
         self.apply_btn = QPushButton(icons.icon("mdi.check"),
-                                     " " + language.tr("Apply code"))
+                                     " " + language.tr("Apply"))
         self.apply_btn.setToolTip(language.tr(
             "Parse the edited program back into the object tree "
             "(replaces the document; Ctrl+Z to undo)"))

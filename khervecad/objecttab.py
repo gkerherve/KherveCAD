@@ -20,7 +20,7 @@ the Free Software Foundation, either version 3 of the License, or
 """
 
 from PyQt5.QtCore import QSize, pyqtSignal
-from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QMessageBox,
+from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QMessageBox,
                              QToolButton, QVBoxLayout, QWidget)
 
 from . import icons
@@ -124,15 +124,20 @@ class ObjectTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 0)
         layout.setSpacing(4)
+        # the Object on a line of its own and the buttons under it
+        # (2026-12-11, the user: a narrower left column — side by side
+        # they made it 310 px wide)
+        self.combo = QComboBox()
+        self.combo.setToolTip("Part: the Object being edited — every "
+                              "Object in the document is listed here, "
+                              "nested ones included")
+        self.combo.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.combo.setMinimumContentsLength(6)
+        self.combo.currentIndexChanged.connect(self._combo_picked)
+        layout.addWidget(self.combo)
         row = QHBoxLayout()
         row.setSpacing(2)
-        row.addWidget(QLabel("Part:"))
-        self.combo = QComboBox()
-        self.combo.setToolTip("The Object being edited — every Object "
-                              "in the document is listed here, nested "
-                              "ones included")
-        self.combo.currentIndexChanged.connect(self._combo_picked)
-        row.addWidget(self.combo, 1)
         slots = {"new_btn": self.new_object,
                  "rename_btn": self.rename_active,
                  "delete_btn": lambda: self.delete_active(),
@@ -158,6 +163,7 @@ class ObjectTab(QWidget):
             "History: this Object's features in the order they were made "
             "(groups stay as folders). Off: the tree as built.")
         row.addWidget(self.history_btn)
+        row.addStretch(1)
         layout.addLayout(row)
 
         self.tree = ComponentTree(model, self.active_component)

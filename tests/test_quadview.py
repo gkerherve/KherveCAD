@@ -79,3 +79,86 @@ def test_the_host_hides_with_the_3d_view(win):
     assert not host.isVisible()
     win.view3d.setVisible(True)
     assert host.isVisible() and win.view3d.isVisible()
+
+
+# ---------------------------------------------- picking in a flat view
+def _quad(win):
+    from khervecad import quadview
+    quadview.set_on(win, True)
+    QTest.qWait(300)
+    win._quad_host.look_all()
+    return win._quad_host
+
+
+def _centre_click(pane):
+    from PyQt5.QtCore import QPoint, Qt
+    at = QPoint(pane.width() // 2, pane.height() // 2)
+    QTest.mousePress(pane, Qt.LeftButton, Qt.NoModifier, at)
+    QTest.mouseRelease(pane, Qt.LeftButton, Qt.NoModifier, at)
+
+
+@pytest.mark.parametrize("index, axis, sign", [(0, 2, 1), (1, 1, -1),
+                                               (2, 0, 1)])
+def test_a_pick_in_a_flat_view_takes_the_face_seen_there(win, index,
+                                                         axis, sign):
+    host = _quad(win)
+    view = win.view3d
+    before = view.camera_state()
+    got = []
+    view.start_pick(lambda desc: got.append(desc))
+    pane = host.panes[index]
+    assert pane.camera is not None
+    _centre_click(pane)
+    assert got and got[0] is not None and got[0]["kind"] == "face"
+    assert abs(got[0]["dir"][axis] - sign) < 1e-6
+    assert view.camera_state() == before          # the user's camera stays
+
+
+def test_sketch_mode_opens_on_a_face_clicked_in_the_top_view(win,
+                                                             monkeypatch):
+    from khervecad import feature_pick, normal_to, sketch_choice
+    monkeypatch.setattr(sketch_choice, "ask_hook", None)
+    host = _quad(win)
+    win.builder.active_tree().clearSelection()
+    normal_to.create(win)
+    assert win._feature_pick is not None
+    _centre_click(host.panes[0])
+    QTest.qWait(50)
+    group = feature_pick.sketch_group(win)
+    assert group is not None and win._face_sketch is group
+    # leaving the sketch turns back to the user's camera, not the pane's
+    # (the classic layout drops it on arrival: no turn back there)
+    saved = win._normal_to_saved
+    assert not saved or abs(saved["pitch"] - 89.99) > 1.0
+
+
+def test_hovering_a_flat_view_outlines_the_face(win):
+    from PyQt5.QtCore import QPoint
+    host = _quad(win)
+    view = win.view3d
+    view.start_pick(lambda desc: None)
+    pane = host.panes[0]
+    pane._hover_pos = QPoint(pane.width() // 2, pane.height() // 2)
+    pane._update_hover()
+    assert pane.hover
+    view._end_pick_mode()
+
+
+def test_sketch_mode_takes_a_plane_clicked_in_a_flat_view(win,
+                                                          monkeypatch):
+    from PyQt5.QtCore import QPoint, Qt
+    from khervecad import feature_pick, sketch_choice
+    monkeypatch.setattr(sketch_choice, "ask_hook", None)
+    chosen = []
+    monkeypatch.setattr(feature_pick, "_use_plane",
+                        lambda w, pick, plane: chosen.append(plane))
+    host = _quad(win)
+    feature_pick.start(win, feature_pick.SKETCH)
+    pane = host.panes[1]                       # Front, square on to XZ
+    pane.repaint()
+    # beside the block, still on the Front plane's square
+    at = QPoint(int(pane.width() * 0.06), pane.height() // 2)
+    QTest.mousePress(pane, Qt.LeftButton, Qt.NoModifier, at)
+    QTest.mouseRelease(pane, Qt.LeftButton, Qt.NoModifier, at)
+    assert chosen and chosen[0].startswith("Front")
+    feature_pick.stop(win)

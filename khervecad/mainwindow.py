@@ -147,7 +147,7 @@ class MainWindow(QMainWindow):
         split.setStretchFactor(1, 1)
         # a wider left column so property fields (often expressions like
         # "seat_w - inset - leg_t") are readable
-        split.setSizes([320, 1080])
+        split.setSizes([250, 1150])
         self.setCentralWidget(split)
         self._left_column = left              # folded away by Vibe Model
         # zoom / pan / focus buttons floating on both views
