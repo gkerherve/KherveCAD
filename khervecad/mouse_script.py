@@ -514,8 +514,12 @@ class Player:
         if not isinstance(on, dict) or not on.get("shape"):
             raise ScriptError("on: {shape: 'Rectangle 1', entity: 'e0'}")
         name = str(on["shape"])
-        node = next((n for n in self.win.model.root.walk()
-                     if n.name == name), None)
+        from .model import SHAPE_2D
+        # a 2D shape first: the Object holding a sketch is often named
+        # after its first shape ("Rectangle 1" twice)
+        named = [n for n in self.win.model.root.walk() if n.name == name]
+        node = next((n for n in named if n.category == SHAPE_2D),
+                    named[0] if named else None)
         if node is None:
             raise ScriptError(f"no shape named {name!r}")
         ent = str(on.get("entity") or "")
