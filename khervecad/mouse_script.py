@@ -544,6 +544,14 @@ class Player:
             self.click(table.viewport(), spot, double=True)
             edit = QApplication.focusWidget()
             if not isinstance(edit, QLineEdit):
+                # (the window is not the active one, or the double-click
+                # only selected the row: open the cell as F2 would)
+                table.setCurrentItem(item)
+                table.editItem(item)
+                QApplication.processEvents()
+                edit = next((e for e in table.viewport().findChildren(
+                    QLineEdit) if e.isVisible()), None)
+            if edit is None:
                 raise ScriptError(f"the cell {row}, {col} did not open")
             edit.selectAll()
             QTest.keyClicks(edit, text)
