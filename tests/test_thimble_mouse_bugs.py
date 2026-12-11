@@ -180,3 +180,38 @@ def test_a_circle_takes_1024_segments_and_a_refused_value_is_said(setup):
         {"do": "prop", "field": "segments", "text": "600"}]})
     assert not out.get("completed")
     assert "allows" in out["steps"][-1]["error"]
+
+
+def test_the_delete_key_removes_the_row_picked_in_the_tree(setup):
+    """{"do": "key", "key": "Delete"} after a tree row did nothing."""
+    win, ex = setup
+    # the live window sat behind the terminal: not the active window, so
+    # Qt routed no menu shortcut
+    win.isActiveWindow = lambda: False
+    ex.execute("apply_code", {"code": "cube(10); translate([20, 0, 0]) "
+                                      "sphere(r = 5);", "mode": "replace"})
+    sphere = next(n for n in win.model.root.walk() if n.type == "sphere")
+    out = _run(ex, [{"do": "tree", "name": sphere.name},
+                    {"do": "key", "key": "Delete"}])
+    assert "ran" in " ".join(out["steps"][-1].get("notes", [])), out
+    assert not any(n.type == "sphere" for n in win.model.root.walk())
+
+
+def test_delete_key_on_a_group_answers_its_question(setup, monkeypatch):
+    """Delete on a node holding others asks Keep / Delete everything; with
+    the answer queued the key still did nothing in the thimble build."""
+    from khervecad import delete_ui
+    monkeypatch.setattr(delete_ui, "ask_hook", None)
+    win, ex = setup
+    ex.execute("apply_code", {"code": "union() { cube(10); "
+                                      "translate([20, 0, 0]) sphere(r = 5); }",
+                              "mode": "replace"})
+    group = next(n for n in win.model.root.walk() if n.type == "union"
+                 and any(c.type == "sphere" for c in n.children))
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "tree", "node_id": group.id},
+        {"do": "answer", "button": "Keep what's inside"},
+        {"do": "key", "key": "Delete"}]})
+    assert out.get("completed"), out
+    assert not any(n is group for n in win.model.root.walk())
+    assert any(n.type == "sphere" for n in win.model.root.walk())

@@ -51,7 +51,7 @@ import math
 import zlib
 
 from PyQt5.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer
-from PyQt5.QtGui import QColor, QMouseEvent, QPainter, QPen
+from PyQt5.QtGui import QColor, QKeySequence, QMouseEvent, QPainter, QPen
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import (QAbstractButton, QAction, QApplication,
                              QCheckBox, QComboBox, QDialog, QDoubleSpinBox,
@@ -650,13 +650,36 @@ class Player:
             widget = QApplication.focusWidget() or (
                 self.win.view3d if self.win.view3d.isVisible()
                 else self.win.view2d.viewport())
-        if key is not None:
+        if key is not None and self._shortcut(widget, key, mods):
+            pass
+        elif key is not None:
             QTest.keyClick(widget, key, mods)
         elif len(name) == 1:
             QTest.keyClick(widget, name, mods)
         else:
             raise ScriptError(f"unknown key '{name}'")
         self.wait(PAUSE)
+
+
+    def _shortcut(self, widget, key, mods):
+        """Run the window's action that owns *key* when the window is not
+        the active one: Qt fires a menu shortcut (Delete, Ctrl+Z) only for
+        the active window, and a script often drives kCAD from behind
+        another app — Delete on a tree row did nothing (2026-12-11).
+        Never while a text field has the key."""
+        from PyQt5.QtWidgets import (QAbstractSpinBox, QLineEdit,
+                                     QPlainTextEdit, QTextEdit)
+        if self.win.isActiveWindow() or isinstance(
+                widget, (QLineEdit, QTextEdit, QPlainTextEdit,
+                         QAbstractSpinBox)):
+            return False
+        seq = QKeySequence(int(mods) | int(key))
+        for act in self.win.findChildren(QAction):
+            if act.isEnabled() and any(s == seq for s in act.shortcuts()):
+                act.trigger()
+                self.notes.append(f"ran {act.text().replace('&', '')!r}")
+                return True
+        return False
 
 
 # ------------------------------------------------------------ what is there
