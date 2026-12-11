@@ -207,6 +207,11 @@ having a part, you should always think of mirroring".)
   plane click is refused. Vertical / Horizontal take a line OR two
   points. Before Extruded Boss / Cut, select the sketch's shape row in
   the tree.
+  A sketch left with "1 degree of freedom" is a MISSING relation, not
+  a missing number: find what can still move (sketch_constraint list,
+  free_to) and tie THAT. The roof had 8 / 8 to its corners but its apex
+  could slide sideways; Vertical apex-to-origin fixed it. An extra size
+  that merely closes the gap hides the real intent.
 
 All three: same reading (1-3), same checks (5), same mass.
 
