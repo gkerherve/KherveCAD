@@ -94,3 +94,71 @@ def test_a_pattern_or_mirror_weighs_all_its_copies(setup, code, volume):
                 if n.type in ("pattern", "symmetry"))
     out = ex.execute("mass_properties", {"node_ids": [node.id]})
     assert out["volume"] == pytest.approx(volume, rel=1e-6), out
+
+
+CIRCLE_BOSS = [
+    {"do": "tab", "name": "Sketch"},
+    {"do": "tree", "name": "Top Plane"},
+    {"do": "press", "button": "create_sketch"},
+    {"do": "wait", "ms": 600},
+    {"do": "press", "button": "circle"},
+    {"do": "click", "in": "sketch", "at": [0, 0]},
+    {"do": "click", "in": "sketch", "at": [10, 0]},
+    {"do": "click", "in": "sketch", "at": [0, 0]},
+    {"do": "click", "in": "sketch", "at": [6, 0]},
+    {"do": "key", "key": "Escape", "in": "sketch"},
+    {"do": "tab", "name": "Features"},
+    {"do": "press", "button": "linear_extrude"},
+]
+
+
+def test_a_cut_click_takes_the_newest_sketch_on_the_plane(setup):
+    """Two sketches on the Top plane, a click inside both: Extruded Cut
+    took the OLDER one's region (the thimble's plate under the tubes)."""
+    from khervecad import sketch_regions
+    win, ex = setup
+    _run(ex, BOSS)
+    out = _run(ex, CIRCLE_BOSS)
+    out = _run(ex, [{"do": "click", "in": "3d", "world": [8, 0, 0]}])
+    _run(ex, [{"do": "ok"}])
+    _run(ex, [{"do": "type", "field": "height", "text": "30"},
+              {"do": "ok"}])
+    taken = []
+    real = sketch_regions.start_3d
+    def spy(window, sketch, *a, **k):
+        taken.append(sketch)
+        return real(window, sketch, *a, **k)
+    sketch_regions.start_3d = spy
+    win.view3d.pitch = 89.0                # looking down the bore
+    win.view3d.update()
+    try:
+        out = _run(ex, [{"do": "press", "button": "extruded_cut"},
+                        {"do": "click", "in": "3d", "world": [0, 0, 0]},
+                        {"do": "wait", "ms": 100}])
+    finally:
+        sketch_regions.start_3d = real
+    assert taken, out
+    circles = [n for n in taken[0].walk() if n.type == "circle"]
+    assert len(circles) == 2, taken[0].name
+
+
+def test_tied_regions_go_to_the_newest_feature_first():
+    """The Cut bar's tie order: the sketch being drawn, then the newest
+    by History order — not the order the tree happens to walk."""
+    from khervecad import feature_pick
+    from khervecad.model import CadNode
+
+    def extruded(order):
+        ext = CadNode("linear_extrude", params={"feature_order": order})
+        reg = CadNode("regions")
+        ext.add(reg)
+        return reg
+    old, new = extruded(1), extruded(5)
+    free = CadNode("union")
+    win = type("W", (), {})()
+    win._feature_toggles = dict(faces=False, regions=True, planes=False)
+    win._feature_pick = dict(sketches=[new, old, free], regions_ok=True,
+                             parts=[], items=[(i, 0, None, None, i, [i])
+                                              for i in (0, 1, 2)])
+    keys = [k for k, _t in feature_pick._groups(win)]
+    assert [k[1] for k in keys] == [2, 0, 1]

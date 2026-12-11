@@ -1891,6 +1891,25 @@ def _frame(window, container):
         return mesh.mat_mul(mat, mesh.node_matrix(container, {}))
 
 
+def tie_rank(sketch, index=0):
+    """Sort key for sketches whose regions may tie in depth (two sketches
+    on one plane): the sketch being drawn first, then the NEWEST feature
+    by History order (`feature_order`), then the later in the tree.
+    The Cut bar listed them oldest first, so a click on the origin of a
+    thimble's tube sketch took the plate's region under it (2026-12-11)."""
+    order = -1
+    n = sketch
+    for _ in range(4):
+        if n is None:
+            break
+        try:
+            order = int(n.params.get("feature_order"))
+            break
+        except (TypeError, ValueError):
+            n = n.parent
+    return (not _is_free(sketch), -order, -index)
+
+
 def _is_free(sketch):
     """A sketch no feature has used yet (not an older extrude's shapes)."""
     from . import regions2d
@@ -1942,7 +1961,7 @@ def start_any(window, cut=False):
     # where two sketches' regions tie in depth (same plane, the part's own
     # section under both) the sketch being drawn wins over the extruded
     # ones, newest first — the first group in the list takes a tie
-    groups.sort(key=lambda g: (not _is_free(sketches[g[0][0]]), -g[0][0]))
+    groups.sort(key=lambda g: tie_rank(sketches[g[0][0]], g[0][0]))
     view = window.view3d
     region_show.start(window, shown)
 

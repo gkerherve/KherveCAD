@@ -337,8 +337,14 @@ def _groups(window):
     pick = window._feature_pick
     groups = []
     if st["regions"] and pick["regions_ok"]:
+        # a tie in depth (two sketches on one plane) goes to the first
+        # listed: the sketch being drawn, then the newest
+        from .sketch_regions import tie_rank
+        sketches = pick.get("sketches") or []
+        items = sorted(pick["items"], key=lambda it: tie_rank(
+            sketches[it[0]], it[0]) if it[0] < len(sketches) else (2,))
         groups += [(("region", ci, k), tris)
-                   for ci, k, _w, _at, _n, tris in pick["items"]]
+                   for ci, k, _w, _at, _n, tris in items]
     if st["faces"]:
         groups += [(("part", node), tris) for node, tris in pick["parts"]]
     return groups
