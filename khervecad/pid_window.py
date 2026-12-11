@@ -1120,5 +1120,6 @@ def open_pid(main):
         win = main._pid_window = PidWindow(main)
     win.show()
     win.raise_()
-    win.activateWindow()
+    from .tool_panel import activate as activate_window
+    activate_window(win)
     return win

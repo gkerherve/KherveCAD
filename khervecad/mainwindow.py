@@ -2701,8 +2701,8 @@ class MainWindow(QMainWindow):
         win.move(self.x() + 40, self.y() + 40)
         win.show()
         win.raise_()
-        win.activateWindow()
-
+        from .tool_panel import activate as activate_window
+        activate_window(win)
     def open_file(self):
         recent = self._recent_files()
         start = str(Path(recent[0]).parent) if recent else ""
@@ -2999,8 +2999,8 @@ class MainWindow(QMainWindow):
                 self._part_inserted)
         self._library_dialog.show()
         self._library_dialog.raise_()
-        self._library_dialog.activateWindow()
-
+        from .tool_panel import activate as activate_window
+        activate_window(self._library_dialog)
     def _part_inserted(self, node):
         self.builder.tree.select_nodes([])
         if not self.view3d.user_moved:        # don't jump a view you set

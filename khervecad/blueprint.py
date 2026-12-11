@@ -1546,7 +1546,8 @@ def open_blueprint(main):
         win.load()
     win.show()
     win.raise_()
-    win.activateWindow()
+    from .tool_panel import activate as activate_window
+    activate_window(win)
     return win
 
 

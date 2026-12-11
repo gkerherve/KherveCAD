@@ -308,9 +308,15 @@ class ToolPanel(QFrame):
             ToolPanel._last_pos = self.pos()
 
     def _give_back_focus(self, *_a):
+        """Keys back to the view after a button, without stealing the
+        front from another app."""
         try:
             win = self.view.window()
-            if win is not None and win is not self:
+            if win is not None and win is not self and app_is_active():
+                # Only while kCAD is the app in front: activateWindow
+                # brings the whole app forward on macOS, so a mouse
+                # script pressing OK took the keyboard (and the front)
+                # from whatever the user was doing in another app.
                 win.activateWindow()
                 win.raise_()
             self.view.setFocus(Qt.OtherFocusReason)
@@ -335,3 +341,19 @@ class ToolPanel(QFrame):
                 QEvent.Resize, QEvent.Move, QEvent.Show) and self.isVisible():
             self.place()
         return False
+
+
+def app_is_active() -> bool:
+    """True when kCAD is the application the user has in front."""
+    from PyQt5.QtWidgets import QApplication
+    app = QApplication.instance()
+    return app is not None and \
+        app.applicationState() == Qt.ApplicationActive
+
+
+def activate(window) -> None:
+    """activateWindow, but only while kCAD is already in front: a
+    window opened by a mouse script must not take the user's keyboard
+    from another app."""
+    if app_is_active():
+        window.activateWindow()

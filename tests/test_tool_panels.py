@@ -322,3 +322,22 @@ def test_the_sketch_plane_is_read_from_the_turn_not_the_name(app=None):
     ext = m.add_node("linear_extrude", dict(height=5), parent=rot)
     m.add_node("circle", dict(radius=3), parent=ext)
     assert extrude_panel.plane_of(ext) == "Front (XZ)"
+
+
+def test_activate_leaves_another_app_in_front(monkeypatch):
+    """A mouse script pressing OK, or opening a builder, must not bring
+    kCAD forward over the app the user is working in."""
+    from khervecad import tool_panel
+
+    class Win:
+        activated = 0
+
+        def activateWindow(self):
+            Win.activated += 1
+
+    monkeypatch.setattr(tool_panel, "app_is_active", lambda: False)
+    tool_panel.activate(Win())
+    assert Win.activated == 0
+    monkeypatch.setattr(tool_panel, "app_is_active", lambda: True)
+    tool_panel.activate(Win())
+    assert Win.activated == 1

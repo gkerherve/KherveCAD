@@ -1228,5 +1228,6 @@ def open_builder(window):
         panel.load_from_document()
     panel.show()
     panel.raise_()
-    panel.activateWindow()
+    from .tool_panel import activate as activate_window
+    activate_window(panel)
     return panel

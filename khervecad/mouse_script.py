@@ -56,7 +56,8 @@ import math
 import zlib
 
 from PyQt5 import sip
-from PyQt5.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer
+from PyQt5.QtCore import (QEvent, QObject, QPoint, QPointF, QRectF, Qt,
+                          QTimer)
 from PyQt5.QtGui import QColor, QKeySequence, QMouseEvent, QPainter, QPen
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import (QAbstractButton, QAction, QApplication,
@@ -137,6 +138,19 @@ class _Pointer(QWidget):
         p.drawPath(pointer_path())
 
 
+class _NoActivate(QObject):
+    """While a script plays, a window it opens (a value box, a question,
+    a tool window, a builder) shows WITHOUT activating kCAD: the user
+    may be typing in another app, and a click that brought kCAD to the
+    front took their keyboard away (typing in Outlook stopped)."""
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Polish and isinstance(obj, QWidget) \
+                and obj.isWindow():
+            obj.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        return False
+
+
 class Player:
     def __init__(self, win, speed=1.0, show_pointer=True):
         self.win = win
@@ -149,6 +163,11 @@ class Player:
         self.timer = QTimer(win)
         self.timer.setInterval(60)
         self.timer.timeout.connect(self._watch)
+        self._quiet = _NoActivate()
+        QApplication.instance().installEventFilter(self._quiet)
+        #: kCAD was not in front when the script started: keep it so.
+        self.background = QApplication.instance().applicationState() \
+            != Qt.ApplicationActive
 
     # ------------------------------------------------------------ timing
     def wait(self, seconds):
@@ -170,6 +189,7 @@ class Player:
 
     def close(self):
         self.timer.stop()
+        QApplication.instance().removeEventFilter(self._quiet)
         if self.pointer is not None:
             self.pointer.hide()
             self.pointer.close()
@@ -969,6 +989,12 @@ def play(win, steps, speed=1.0, show_pointer=True, stop_on_error=True):
                 row.update(ok=False, error=str(exc))
             except (KeyError, TypeError, ValueError) as exc:
                 row.update(ok=False, error=f"bad step: {exc!r}")
+            if player.background and QApplication.instance(
+                    ).applicationState() == Qt.ApplicationActive:
+                player.background = False
+                player.notes.append(
+                    "kCAD came to the front here (it was behind another "
+                    "app): this step steals the user's keyboard")
             if player.notes:
                 row["notes"] = list(player.notes)
             if len(player.errors) > n_err:

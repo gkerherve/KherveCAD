@@ -784,7 +784,8 @@ def show_welcome(win, tab=0):
                  geo.center().y() - dlg.height() // 2)
     dlg.show()
     dlg.raise_()
-    dlg.activateWindow()
+    from .tool_panel import activate as activate_window
+    activate_window(dlg)
     return dlg
 
 
