@@ -106,6 +106,14 @@ def solid_of(window, node):
 
 def start(window, op="fillet", kind="round"):
     tree = window.builder.active_tree()
+    sel = tree.selected_nodes()
+    if op == "fillet" and len(sel) == 1 and sel[0].type == "fillet" and \
+            str(sel[0].params.get("kind", "round")) == kind:
+        # the Fillet itself selected: pick MORE edges on it (SolidWorks'
+        # Edit Feature) — it wrapped a fillet round the fillet
+        # (2026-12-11, the thimble's second batch of R9 edges)
+        window.start_fillet_pick(sel[0])
+        return
     if tree.selected_nodes():
         picked = []
         for n in tree.selected_nodes():

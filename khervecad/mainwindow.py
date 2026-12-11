@@ -1294,6 +1294,19 @@ class MainWindow(QMainWindow):
                 self.statusBar().showMessage(
                     language.tr("Select objects in the tree first."), 3000)
             return
+        if len(nodes) == 1 and nodes[0].type == op and \
+                op in ("fillet", "shell", "draft", "dome"):
+            # the feature itself selected: pick MORE edges / faces on it,
+            # as SolidWorks' Edit Feature — wrapping it made a fillet of a
+            # fillet (2026-12-11, the thimble's second batch of edges)
+            wrapper = nodes[0]
+            if op == "fillet":
+                self.start_fillet_pick(wrapper)
+            else:
+                import importlib
+                importlib.import_module(
+                    "khervecad.%s_pick" % op).start(self, wrapper)
+            return
         wrapper = self.model.wrap_nodes(nodes, op)
         if wrapper is not None:
             tree.select_nodes([wrapper])

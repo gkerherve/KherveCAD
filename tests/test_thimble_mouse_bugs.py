@@ -215,3 +215,22 @@ def test_delete_key_on_a_group_answers_its_question(setup, monkeypatch):
     assert out.get("completed"), out
     assert not any(n is group for n in win.model.root.walk())
     assert any(n.type == "sphere" for n in win.model.root.walk())
+
+
+def test_fillet_pressed_on_a_fillet_picks_more_edges(setup):
+    """Fillet with the Fillet selected wrapped a fillet round the fillet;
+    it now goes on picking edges on the one selected."""
+    win, ex = setup
+    _run(ex, BOSS)
+    _run(ex, [{"do": "tab", "name": "Features"},
+              {"do": "press", "button": "fillet"},
+              {"do": "click", "in": "3d", "world": [44, 0, 18]},
+              {"do": "key", "key": "Escape"}])
+    fillets = [n for n in win.model.root.walk() if n.type == "fillet"]
+    assert len(fillets) == 1
+    _run(ex, [{"do": "tree", "node_id": fillets[0].id},
+              {"do": "press", "button": "fillet"}])
+    assert len([n for n in win.model.root.walk()
+                if n.type == "fillet"]) == 1
+    assert win.view3d._pick_cb is not None        # picking edges on it
+    _run(ex, [{"do": "key", "key": "Escape"}])
