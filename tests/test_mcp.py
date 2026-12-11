@@ -46,6 +46,7 @@ class FakeBridge:
     def __init__(self):
         self.token = "s3cret-token"
         self.calls = []
+        self.tools_hash = "h1"
         self._srv = socket.socket()
         self._srv.bind(("127.0.0.1", 0))
         self._srv.listen(4)
@@ -84,7 +85,8 @@ class FakeBridge:
         method = req.get("method")
         if method == "get_status":
             return {"id": req["id"],
-                    "result": {"version": "0.1.99+abc", "nodes": 0}}
+                    "result": {"version": "0.1.99+abc", "nodes": 0,
+                               "tools_hash": self.tools_hash}}
         if method == "list_tools":
             return {"id": req["id"], "result": _FAKE_TOOLS}
         if method == "call_tool":
@@ -682,3 +684,25 @@ def test_running_host_seen_when_pgrep_is_blind(monkeypatch):
     monkeypatch.setattr(mcp_hosts.subprocess, "run", run)
     assert mcp_hosts.host_by_key("claude-desktop").is_running()
     assert not mcp_hosts.Host("x", "X", {}, mac_app="Other").is_running()
+
+
+# ── Tools added while connected ─────────────────────────────────────
+
+def test_a_changed_tool_list_is_announced_to_the_client(endpoint, server):
+    """The client lists tools once; a tool the app gained since (a newer
+    app restarted under this process) must reach it without a restart
+    of the MCP connection — the v1235 mouse_script stayed invisible."""
+    fake, _path = endpoint
+    init = _rpc(server, "initialize", {"protocolVersion": "2025-06-18"})
+    assert init["result"]["capabilities"]["tools"]["listChanged"] is True
+    _rpc(server, "tools/list")
+    _rpc(server, "tools/call", {"name": "list_tree", "arguments": {}})
+    assert server.outbox == []                 # nothing changed
+    fake.tools_hash = "h2"                     # the app gained a tool
+    _rpc(server, "tools/call", {"name": "list_tree", "arguments": {}})
+    assert server.outbox == [{"jsonrpc": "2.0",
+                              "method": "notifications/tools/list_changed"}]
+    server.outbox = []
+    _rpc(server, "tools/list")                 # the client lists again
+    _rpc(server, "ping")
+    assert server.outbox == []                 # and is told only once

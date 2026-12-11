@@ -362,7 +362,21 @@ class McpBridge(QObject):
             "objects": [c.name for c in model.components()],
             "openscad": bool(self._mw.engine.available),
             "path": self._mw._path,
+            "tools_hash": self.tools_hash(),
         }
+
+    def tools_hash(self) -> str:
+        """A fingerprint of the tool list a client sees now.
+
+        The stdio server compares it after every call, so a tool added
+        to the app (or one the access level now shows or hides) reaches
+        a client that listed the tools before — it is told the list
+        changed instead of keeping the old one until it reconnects.
+        """
+        import hashlib
+        text = json.dumps(self.visible_tools(), sort_keys=True,
+                          default=str)
+        return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
     @staticmethod
     def _flush_snapshot(model, isolate: bool = False):

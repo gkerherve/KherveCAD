@@ -1117,6 +1117,10 @@ class McpServer:
     def __init__(self, bridge: BridgeClient):
         self._bridge = bridge
         self._tools_cache: Optional[List[dict]] = None
+        #: The app's tool fingerprint when the list was last given out.
+        self._tools_hash: Optional[str] = None
+        #: Notifications to write after the current replies.
+        self.outbox: List[dict] = []
 
     # ── Dispatch ────────────────────────────────────────────────
 
@@ -1135,10 +1139,12 @@ class McpServer:
                 return None                   # notifications: no reply
             elif method == "ping":
                 result = {}
+                self._check_tools()
             elif method == "tools/list":
                 result = {"tools": self._list_tools()}
             elif method == "tools/call":
                 result = self._call_tool(msg.get("params") or {})
+                self._check_tools()
             elif method in ("resources/list", "resources/templates/list"):
                 # Declared empty rather than unsupported so hosts that
                 # probe every capability do not surface an error.
@@ -1181,7 +1187,7 @@ class McpServer:
         return {
             "protocolVersion": version,
             "capabilities": {
-                "tools": {"listChanged": False},
+                "tools": {"listChanged": True},
                 "resources": {},
                 "prompts": {},
             },
@@ -1193,8 +1199,35 @@ class McpServer:
             "instructions": _INSTRUCTIONS,
         }
 
+    def _app_tools_hash(self) -> Optional[str]:
+        try:
+            status = self._bridge.request("get_status") or {}
+        except Exception:
+            return None
+        h = status.get("tools_hash")
+        return str(h) if h else None
+
+    def _check_tools(self):
+        """Tell the client when the app's tool list has changed.
+
+        A client lists the tools once, when it connects; this process
+        can outlive the app (it reconnects to a restarted, newer one),
+        so without this a tool added since stays invisible until the
+        user restarts the MCP connection.
+        """
+        if self._tools_hash is None:
+            return                    # never listed, or app too old
+        now = self._app_tools_hash()
+        if now is None or now == self._tools_hash:
+            return
+        self._tools_cache = None
+        self._tools_hash = None
+        self.outbox.append({"jsonrpc": "2.0",
+                            "method": "notifications/tools/list_changed"})
+
     def _list_tools(self) -> List[dict]:
         if self._tools_cache is None:
+            self._tools_hash = self._app_tools_hash()
             tools = self._bridge.request("list_tools") or []
             self._tools_cache = [
                 {
@@ -1250,6 +1283,8 @@ def serve(endpoint_file: Optional[str] = None) -> int:
         batch = msg if isinstance(msg, list) else [msg]
         replies = [r for r in (server.handle(m) for m in batch)
                    if r is not None]
+        replies += server.outbox
+        server.outbox = []
         for reply in replies:
             stdout.write((json.dumps(reply) + "\n").encode("utf-8"))
         if replies:
