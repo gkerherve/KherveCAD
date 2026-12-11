@@ -515,7 +515,11 @@ class PropertiesPanel(QScrollArea):
                 on_add = lambda n=node, w=win: w.start_fillet_pick(n)
             return RowsEditor(self.node.params.get(key) or [], minimum,
                               lambda rows, k=key: self._set_param(k, rows),
-                              allow_empty=key in OPTIONAL_ROWS,
+                              allow_empty=key in OPTIONAL_ROWS or (
+                                  # picked faces may all go (a polyhedron's
+                                  # may not): the thimble's stray face row
+                                  key == "faces" and self.node.type in
+                                  ("fillet", "shell", "draft", "dome")),
                               on_add=on_add)
         if kind == "choice":
             box = ChoiceBox(minimum)

@@ -256,3 +256,18 @@ def test_model_edges_explain_themselves_and_light_up(window):
     assert window.view3d.selection_lines            # drawn on the model
     assert window.view3d.selection_labels
     assert poly.params["modifier"] == "%"           # mark put back
+
+
+def test_a_fillets_last_face_row_can_be_removed(window):
+    """The − under Faces did nothing with one row left (2026-12-11, a
+    stray face on the thimble's R4 fillet): picked faces may all go."""
+    m = window.model
+    cube = m.add_node("cube")
+    f = m.wrap_nodes([cube], "fillet")
+    f.params["edges"] = [[0, 0, 20, 20, 0, 20]]
+    f.params["faces"] = [[10, 10, 20, 0, 0, 1]]
+    window.properties.set_node(f)
+    editor = window.properties._editors["faces"]
+    editor.table.setCurrentCell(0, 0)
+    editor._remove_row()
+    assert f.params.get("faces") in ([], None)
