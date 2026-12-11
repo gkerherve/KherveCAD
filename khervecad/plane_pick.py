@@ -102,7 +102,26 @@ def hit(window, pos):
 
 def _depths(window, pos):
     """{plane: distance along the view ray through *pos*} (planes the
-    ray meets in front of the eye)."""
+    ray meets in front of the eye), in units of the ray's direction
+    as `ray` gives it."""
+    got = ray(window, pos)
+    if got is None:
+        return {}
+    origin, d = got
+    out = {}
+    for _name, plane, (a, b) in PLANES:
+        n = 3 - a - b                      # the axis the plane faces
+        if abs(d[n]) < 1e-12:
+            continue
+        t = -origin[n] / d[n]
+        if t > 0:
+            out[plane] = t
+    return out
+
+
+def ray(window, pos):
+    """(origin, direction) of the view ray through pixel *pos* of the
+    3D view, or None. The direction is not of unit length."""
     view = window.view3d
     try:
         eye, right, up, forward = view._camera()
@@ -118,16 +137,8 @@ def _depths(window, pos):
             origin = list(eye)
             d = [right[i] * cx + up[i] * cy + forward[i] for i in range(3)]
     except Exception:
-        return {}
-    out = {}
-    for _name, plane, (a, b) in PLANES:
-        n = 3 - a - b                      # the axis the plane faces
-        if abs(d[n]) < 1e-12:
-            continue
-        t = -origin[n] / d[n]
-        if t > 0:
-            out[plane] = t
-    return out
+        return None
+    return origin, d
 
 
 def paint(window, painter, project):

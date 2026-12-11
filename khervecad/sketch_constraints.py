@@ -56,6 +56,9 @@ KEY = "constraints"
 SHAPES = ("line", "rect", "circle", "polygon")
 TOL = 1e-6
 OK_TOL = 1e-4      # mm: a sketch this close to its rows counts as solved
+#: a singular value of the rows' Jacobian under this times the largest
+#: is a freedom (finite-difference noise reaches ~1e-6)
+RANK_TOL = 1e-5
 MAX_ITER = 60
 #: a shape pulled by a relation MOVES before it resizes (the user: a
 #: square dimensioned from the plate's top was squashed, not moved)
@@ -580,9 +583,17 @@ def solve(container, rs=None, prefer=(), env=None, write=True, dof=True,
             if lam > 1e6:
                 break
     err = float(np.max(np.abs(f))) if len(f) else 0.0
+    sv = vt = None
     if dof:
         J = jac(x, f)
-        rank = int(np.linalg.matrix_rank(J, tol=1e-7)) if J.size else 0
+        rank = 0
+        if J.size:
+            _u, sv, vt = np.linalg.svd(J)
+            # RELATIVE to the largest: the forward differences leave
+            # noise of ~1e-6 on a direction no row holds, and an absolute
+            # 1e-7 counted it as held — the bird house roof read "Fully
+            # constrained" with its apex still free to slide (2026-12-11)
+            rank = int((sv > RANK_TOL * max(1.0, float(sv[0]))).sum())
     else:
         rank = len(x)
     if err < OK_TOL and _collapsed(container, rs, dict(zip(keys, x))):
@@ -593,8 +604,7 @@ def solve(container, rs=None, prefer=(), env=None, write=True, dof=True,
         # HOW it can still move (sketch_lock): the null space of J
         try:
             if J.size:
-                _u, sv, vt = np.linalg.svd(J)
-                null = vt[int((sv > 1e-7).sum()):]
+                null = vt[rank:]
             else:
                 null = np.eye(len(x))
             report["free"] = [dict(zip(keys, [float(c) for c in v]))
@@ -1089,7 +1099,20 @@ def plan_wrap(parent, nodes, index):
         if i < index:
             return i
         return i - sum(1 for g in gone if g < i) + 1
-    moved, kept = [], []
+    moved, kept, extras = [], [], []
+    copies = {}             # outer index -> index of its copy inside
+
+    def copy_in(i):
+        # a fixed reference (the origin, a model corner / edge copied in
+        # for a dimension) goes in WITH the shapes, as a copy with its
+        # own Fix: a row between a shape and it was dropped, so every
+        # dimension to the origin vanished at the extrude (the bird
+        # house's 16 and 8s, 2026-12-11) and the sketch read "Fully
+        # constrained" while its shapes were free
+        if i not in copies:
+            copies[i] = len(old) + len(extras)
+            extras.append(parent.children[i])
+        return copies[i]
     for row in rs:
         idxs = [int(r.partition(".")[0]) for r in row["refs"]]
         names = [r.partition(".")[2] for r in row["refs"]]
@@ -1099,19 +1122,59 @@ def plan_wrap(parent, nodes, index):
         elif not any(i in inner for i in idxs):
             kept.append(dict(row, refs=["%d.%s" % (outer(i), n)
                                         for i, n in zip(idxs, names)]))
-    return moved, kept
+        elif all(i in inner or _is_fixed_reference(parent, rs, i)
+                 for i in idxs):
+            moved.append(dict(row, refs=[
+                "%d.%s" % (inner[i] if i in inner else copy_in(i), n)
+                for i, n in zip(idxs, names)]))
+    for i, at in copies.items():           # each copy keeps its own Fix
+        for row in rs:
+            idxs = [int(r.partition(".")[0]) for r in row["refs"]]
+            if row.get("kind") == "fix" and idxs == [i]:
+                moved.append(dict(row, refs=["%d.%s" % (
+                    at, r.partition(".")[2]) for r in row["refs"]]))
+    return moved, kept, extras
+
+
+def _is_fixed_reference(parent, rs, i):
+    """Child *i* of *parent* is a reference copied in for a dimension
+    and held by a Fix row."""
+    try:
+        node = parent.children[i]
+    except IndexError:
+        return False
+    p = node.params
+    if not (str(node.name).startswith("Reference") or p.get("ref_world")
+            or p.get("ref_source") or p.get("ref_face")):
+        return False
+    return any(r.get("kind") == "fix" and
+               {int(x.partition(".")[0]) for x in r["refs"]} == {i}
+               for r in rs)
 
 
 def apply_wrap(parent, wrapper, plan):
     if not plan:
         return
-    moved, kept = plan
+    moved, kept = plan[0], plan[1]
+    for node in (plan[2] if len(plan) > 2 else ()):
+        wrapper.add(_copy_node(node))
     if moved:
         wrapper.params[KEY] = moved
     if kept:
         parent.params[KEY] = kept
     else:
         parent.params.pop(KEY, None)
+
+
+def _copy_node(node):
+    import copy as _copy
+    from .model import CadNode
+    out = CadNode(node.type, node.name, None)
+    out.params = _copy.deepcopy(node.params)
+    out.visible = node.visible
+    for child in node.children:
+        out.add(_copy_node(child))
+    return out
 
 
 def apply_unwrap(parent, index, count, inner_rows):

@@ -196,6 +196,17 @@ having a part, you should always think of mirroring".)
   choosing Cut in the Extrude window sets Through All - Both, so choose
   extent Blind before typing a depth; a new document's first sketch may
   come back small — `fit` after the first feature.
+  Second bird-house run: every value MOVES the shape, so after the
+  first Smart Dimension pick shapes by name — {do: 'click', in:
+  'sketch', on: {shape: 'Rectangle 1', entity: 'e1'}} (rect v0-v3 /
+  e0-e3, polygon v<i> / e<i>, circle c / o) — and the whole sketch's
+  dimensions go in ONE call. A row with changed: false carries
+  `status`, the app's own answer (a refused relation says why there).
+  Once a part stands in front, start a plane sketch from its tree row
+  ({do: 'tree', name: 'Top Plane'} then press create_sketch) if a
+  plane click is refused. Vertical / Horizontal take a line OR two
+  points. Before Extruded Boss / Cut, select the sketch's shape row in
+  the tree.
 
 All three: same reading (1-3), same checks (5), same mass.
 

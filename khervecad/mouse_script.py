@@ -466,6 +466,9 @@ class Player:
         widget = self.view(where)
         spot = step.get(key) if key else None
         if where in ("sketch", "2d"):
+            on = step.get("on") if spot is None else None
+            if on:
+                return widget, self._entity_point(on)
             xy = spot if spot is not None else step.get("at")
             if xy is None or len(xy) != 2:
                 raise ScriptError("a sketch click needs at: [x, y]")
@@ -500,6 +503,46 @@ class Player:
                 f"{list(spot)} is hidden behind the part from this side: "
                 "turn the view first ({do: 'view', name: 'Front'})")
         return widget, p
+
+    def _entity_point(self, on):
+        """The view pixel of a sketch shape's entity AS IT IS NOW:
+        {shape: name, entity: 'e2' | 'v0' | 'c' | 'o' | 'p1' | 'l'}. A
+        line or side is clicked at its middle, a circle on its rim at
+        45 degrees. Coordinates typed beforehand go stale as each
+        dimension moves the shape (the cavity's 16.5 missed its edge)."""
+        from . import sketch_constraints as sc
+        if not isinstance(on, dict) or not on.get("shape"):
+            raise ScriptError("on: {shape: 'Rectangle 1', entity: 'e0'}")
+        name = str(on["shape"])
+        node = next((n for n in self.win.model.root.walk()
+                     if n.name == name), None)
+        if node is None:
+            raise ScriptError(f"no shape named {name!r}")
+        ent = str(on.get("entity") or "")
+        try:
+            kind = sc.kind_of(node, ent)
+            if kind == "point":
+                x, y = sc._point(node, ent, {})
+            elif kind == "line":
+                a, b = sc._line(node, ent, {})
+                x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+            else:
+                (cx, cy), r = sc._circle(node, ent, {})
+                x, y = cx + r * 0.7071, cy + r * 0.7071
+        except (KeyError, ValueError, IndexError, TypeError):
+            raise ScriptError(
+                f"{name} has no entity {ent!r} (rect: v0-v3 corners, "
+                "e0-e3 sides; polygon: v<i>, e<i>; line: p1, p2, l; "
+                "circle: c centre, o rim)")
+        scene = self.win.view2d.scene()
+        item = getattr(scene, "_items", {}).get(node.id)
+        if item is None:
+            raise ScriptError(f"{name} is not drawn in the sketch view")
+        frame = item.parentItem()
+        q = QPointF(x, y)
+        if frame is not None:
+            q = frame.mapToScene(q)
+        return self.win.view2d.mapFromScene(q)
 
     def _pane_point(self, pane, spot, step):
         """A pane pixel from px: [x, y] or world: [x, y, z] seen from
@@ -597,12 +640,50 @@ class Player:
                               "press Sketch (or the tool that asks for a "
                               "plane) first")
         v3 = self.win.view3d
+        behind = None
         for gy in range(12, v3.height() - 12, 14):
             for gx in range(12, v3.width() - 12, 14):
-                if plane_pick.hit(self.win, QPoint(gx, gy)) == want:
-                    return QPoint(gx, gy)
+                p = QPoint(gx, gy)
+                if plane_pick.hit(self.win, p) != want:
+                    continue
+                # where the part is under the pointer a click picks ITS
+                # face (a face in front beats the plane — the bird
+                # house's Top plane click sketched on the right wall):
+                # take a spot with nothing of the part under it, else one
+                # where the part lies behind the plane
+                cover = self._part_under(p, want)
+                if cover == "none":
+                    return p
+                if cover == "behind" and behind is None:
+                    behind = p
+        if behind is not None:
+            return behind
         raise ScriptError(f"the {name} plane is not clickable in this "
-                          "view (seen edge-on, or hidden by another)")
+                          "view (seen edge-on, or hidden by the part or "
+                          "another plane): turn the view (a 'view' step) "
+                          "or click its row in the tree")
+
+    def _part_under(self, p, plane):
+        """'none' when the part is not under pixel *p*, 'behind' when it
+        lies beyond *plane* there, 'front' when a face of it is nearer
+        the eye than the plane (a click would take that face)."""
+        from . import analysis, plane_pick
+        tris = list(getattr(self.win.view3d, "mesh", None) or [])
+        if not tris or len(tris) > 60000:      # too slow to test: as before
+            return "none"
+        got = plane_pick.ray(self.win, p)
+        if got is None:
+            return "front"
+        origin, d = got
+        hits = analysis.surface_hits(origin, d, [("part", tris)], limit=1)
+        if not hits:
+            return "none"
+        t = plane_pick._depths(self.win, p).get(plane)
+        if t is None:
+            return "front"
+        length = sum(c * c for c in d) ** 0.5
+        return ("behind" if hits[0]["distance"] > t * length + 1e-6
+                else "front")
 
     # -------------------------------------------------------------- steps
     def run_step(self, step):
@@ -1052,6 +1133,14 @@ def play(win, steps, speed=1.0, show_pointer=True, stop_on_error=True):
         player.errors.append(f"{kind.__name__}: {value}")
         old_hook(kind, value, tb)
     sys.excepthook = hook
+    said = []          # the status bar's words during the current step
+
+    def heard(text):
+        if text:
+            said.append(text)
+    bar = win.statusBar() if hasattr(win, "statusBar") else None
+    if bar is not None:
+        bar.messageChanged.connect(heard)
     player.timer.start()
     try:
         for i, step in enumerate(steps):
@@ -1063,6 +1152,7 @@ def play(win, steps, speed=1.0, show_pointer=True, stop_on_error=True):
                 break
             before = _signature(win)
             player.notes, n_err = [], len(player.errors)
+            del said[:]
             try:
                 how = player.run_step(step)
                 QApplication.processEvents()
@@ -1088,6 +1178,11 @@ def play(win, steps, speed=1.0, show_pointer=True, stop_on_error=True):
                     "press", "click", "drag", "ok", "cancel", "tree",
                     "type", "choose", "check", "tab", "key", "box"):
                 row["changed"] = _signature(win) != before
+                if not row["changed"] and said:
+                    # what the app answered: a relation or dimension it
+                    # refused is said only there (a Vertical refused
+                    # twice read as two plain clicks)
+                    row["status"] = said[-1]
                 if step.get("expect") == "changed" and not row["changed"]:
                     row.update(ok=False, error="nothing changed after "
                                "this step (the click did nothing)")
@@ -1099,6 +1194,11 @@ def play(win, steps, speed=1.0, show_pointer=True, stop_on_error=True):
         player.wait(0.4)
     finally:
         sys.excepthook = old_hook
+        if bar is not None:
+            try:
+                bar.messageChanged.disconnect(heard)
+            except TypeError:
+                pass
         player.close()
     return log, done
 

@@ -591,8 +591,13 @@ def press(scene, event):
         return
     picks.append(hit)
     scene._con_hover = None
-    done = len(picks) == len(wants) or \
-        (kind in sc.TWO_POINT and k == "line" and len(picks) == 1)
+    if kind in sc.TWO_POINT:
+        # a line, or TWO points: a first point waits for the second (it
+        # was taken as the line, refused, and Vertical between the bird
+        # house roof's two apexes never held — 2026-12-11)
+        done = (k == "line" and len(picks) == 1) or len(picks) == 2
+    else:
+        done = len(picks) == len(wants)
     if not done:
         scene.status.emit(prompt(kind, len(picks)))
         scene.update()
