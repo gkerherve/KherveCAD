@@ -63,6 +63,9 @@ from PyQt5.QtWidgets import (QAbstractButton, QAction, QApplication,
                              QLineEdit, QMessageBox, QPushButton, QSpinBox,
                              QTabBar, QToolButton, QWidget)
 
+#: the pace a script plays at unless told otherwise: 3 = quick but
+#: still followable (2026-12-11, the user chose it over 1)
+DEFAULT_SPEED = 3.0
 #: seconds, at speed 1
 GLIDE = 0.45
 PAUSE = 0.30
@@ -932,7 +935,8 @@ def mcp_mouse(ex, params):
     steps = params.get("steps")
     out = {}
     if steps:
-        log, done = play(win, steps, float(params.get("speed", 1.0)),
+        log, done = play(win, steps,
+                         float(params.get("speed", DEFAULT_SPEED)),
                          params.get("show_pointer", True),
                          params.get("stop_on_error", True))
         out["steps"] = log

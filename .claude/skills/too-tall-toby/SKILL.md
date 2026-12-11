@@ -157,8 +157,11 @@ to table B. Third-angle vs first-angle: check the projection symbol.
   fails is an app bug to note, not a reason to switch to MCP.
   **Play the clicks with the MCP tool `mouse_script`, not with
   computer-use screenshots**: it sends the same real clicks from inside
-  kCAD, a whole feature per call (about a second a click; a sketched,
-  dimensioned, extruded boss in ~13 s). Call it with no steps to read
+  kCAD, a whole feature per call (default speed 3, about a quarter
+  second a click; a sketched, dimensioned, extruded boss in ~5 s).
+  Most of the time goes between calls, not in them: one call per WHOLE
+  feature, `picture: false` on the calls in between, and look at the
+  picture once the feature is done. Call it with no steps to read
   the screen (tabs, button keys, tool-window fields), then one feature
   per call, e.g. tab Sketch → press create_sketch → click plane Top →
   press rect_center → two sketch clicks → values ["88", "50"] → press

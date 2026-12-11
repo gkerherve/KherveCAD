@@ -4397,8 +4397,9 @@ TOOLS = [
                       "description": "The steps, in order; omit to only "
                                      "describe the screen."},
             "speed": {"type": "number",
-                      "description": "1 = a pace to watch (default); 2 "
-                                     "twice as fast; 0 = no pauses."},
+                      "description": "3 = quick but followable "
+                                     "(default); 1 = slow, to explain; "
+                                     "0 = no pauses."},
             "show_pointer": {"type": "boolean"},
             "stop_on_error": {"type": "boolean"},
             "picture": {"type": "boolean",

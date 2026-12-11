@@ -6488,7 +6488,7 @@ into a new module and import.
                        mouse / key events on the real buttons, views and
                        tool windows (as tutorial_video.Recorder does, minus
                        the film), a drawn pointer gliding over the window
-                       (`_Pointer`), `speed` 1 = a pace to watch. Steps:
+                       (`_Pointer`), `speed` 3 by default (quick but followable, the user chose it), 1 = slow. Steps:
                        tab, press (action data key or name), click / drag
                        (3D world point, main plane by name, pixel, 2D
                        sketch mm), values, type / choose / check / box / ok
