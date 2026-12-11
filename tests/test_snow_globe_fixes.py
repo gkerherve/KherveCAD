@@ -158,3 +158,10 @@ def test_undo_stops_at_the_opened_file_and_its_part_opens(setup, tmp_path):
     w.builder.setCurrentWidget(w.builder.object_tab)
     part = w.builder.object_tab.active_component()
     assert part is not None and part.name == "Globe"
+
+
+def test_files_named_on_the_command_line_are_opened(tmp_path):
+    from khervecad.app import startup_files
+    f = tmp_path / "a.kcad"
+    f.write_text("{}")
+    assert startup_files(["-psn_0_1", str(f), "missing.kcad"]) == [str(f)]

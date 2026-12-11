@@ -84,6 +84,13 @@ def _tell(value, log):
         f"written to:\n{log}")
 
 
+def startup_files(args):
+    """The existing files among the command-line arguments (options and
+    macOS's -psn_ process number are skipped)."""
+    import os
+    return [a for a in args if not a.startswith("-") and os.path.isfile(a)]
+
+
 def main():
     # An MCP host launches us as a plain stdio subprocess it owns.  That
     # half must not build a QApplication (or a window), so it forks off
@@ -124,6 +131,13 @@ def main():
     win.start_mcp_if_enabled()
     splash.step("Ready")
     splash.finish(win)
-    from . import welcome
-    welcome.show_at_startup(win)          # New Part / Assembly / Drawing
+    files = startup_files(sys.argv[1:])
+    if files:
+        # a file named on the command line (or by "Open With"): open it,
+        # no Welcome window (2026-12-11 — it was silently ignored)
+        for f in files:
+            win.open_any(f)
+    else:
+        from . import welcome
+        welcome.show_at_startup(win)      # New Part / Assembly / Drawing
     sys.exit(app.exec_())
