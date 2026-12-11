@@ -49,6 +49,25 @@ def _value(text):
         return text
 
 
+# A field label longer than this wraps onto two lines: in the narrow
+# left column "Arc bulge (0 = straight)" took half the panel's width and
+# squeezed its field (2026-12-11, the user).
+LABEL_WRAP_CHARS = 14
+LABEL_MAX_PX = 96
+
+
+def wrap_labels(form):
+    """Let the long labels of a form's left column wrap (two lines)."""
+    for row in range(form.rowCount()):
+        item = form.itemAt(row, QFormLayout.LabelRole)
+        label = item.widget() if item is not None else None
+        if isinstance(label, QLabel) and \
+                len(label.text()) > LABEL_WRAP_CHARS:
+            label.setWordWrap(True)
+            label.setMaximumWidth(LABEL_MAX_PX)
+            label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+
+
 class VarOrValueEdit(QComboBox):
     """Editor for numeric params: type a fixed number or expression, or
     pick one of the document's variables from the dropdown.
@@ -433,6 +452,7 @@ class PropertiesPanel(QScrollArea):
                     form.addRow(editor)
                 else:
                     form.addRow(language.tr(label), editor)
+        wrap_labels(form)
         self._layout.addLayout(form)
         self._layout.addStretch()
         self._load_values()

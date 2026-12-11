@@ -55,6 +55,7 @@ their fields — which is what a script is written from.
 import math
 import zlib
 
+from PyQt5 import sip
 from PyQt5.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer
 from PyQt5.QtGui import QColor, QKeySequence, QMouseEvent, QPainter, QPen
 from PyQt5.QtTest import QTest
@@ -692,6 +693,18 @@ class Player:
             if editor.isChecked() != bool(step.get("on", True)):
                 self.click(editor)
             return
+        # The glide lets the event loop run, and an earlier commit may
+        # rebuild the panel meanwhile: aim at the field, then find it
+        # again before the click (a deleted QLineEdit stopped a script).
+        self.glide(editor, editor.rect().center())
+        fresh = getattr(panel, "_editors", {})
+        editor = fresh.get(key) or next(
+            (e for k, e in fresh.items() if _plain(k) == _plain(key)),
+            editor)
+        if sip.isdeleted(editor):
+            raise ScriptError(f"'{key}' went away while the panel was "
+                              "rebuilt: select the node again")
+        panel.ensureWidgetVisible(editor)
         edit = editor.lineEdit() if hasattr(editor, "lineEdit") and \
             editor.lineEdit() is not None else editor
         self.click(edit)
@@ -700,6 +713,8 @@ class Player:
         QTest.keyClicks(edit, text)
         QTest.keyClick(edit, Qt.Key_Return)
         self.wait(PAUSE)
+        if sip.isdeleted(editor):
+            return
         if hasattr(editor, "maximum") and hasattr(editor, "value"):
             # a spin box refuses the keys past its range: 1024 typed into
             # a 3..512 box stayed "102" without a word (2026-12-11)
