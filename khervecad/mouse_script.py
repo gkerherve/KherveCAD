@@ -361,6 +361,16 @@ class Player:
             raise ScriptError("no tool window is open")
         return found[-1]
 
+    def _object_combo(self):
+        """The Part tab's Object drop-down (a reopened document opens on
+        "(no object)", and nothing else picks the part to edit)."""
+        from .objecttab import ObjectTab
+        for tab in self.win.findChildren(ObjectTab):
+            if tab.combo.isVisible():
+                return tab.combo
+        raise ScriptError("the Part tab is not on show: open it first "
+                          "(a `tab` step, name Part)")
+
     def _field(self, key):
         panel = self.panel()
         if key in panel.fields:
@@ -513,7 +523,9 @@ class Player:
         elif do == "prop":
             self._prop(step)
         elif do == "choose":
-            combo = self._field(step["field"])
+            combo = (self._object_combo()
+                     if _plain(step["field"]) in ("object", "part")
+                     else self._field(step["field"]))
             if not isinstance(combo, QComboBox):
                 raise ScriptError(f"'{step['field']}' is not a drop-down")
             want = _plain(step.get("text"))

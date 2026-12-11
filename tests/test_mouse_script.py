@@ -218,3 +218,17 @@ def test_ctrl_z_from_behind_undoes(setup):
     assert out.get("completed"), out
     assert "ran" in " ".join(out["steps"][-1].get("notes", [])), out
     assert not any(n.type == "sphere" for n in win.model.root.walk())
+
+
+def test_choose_object_picks_the_part_tab_object(setup):
+    """A reopened document's Part tab shows "(no object)"; `choose`
+    field object picks the part like the drop-down."""
+    win, ex = setup
+    win.model.new_component("Bracket")
+    from khervecad.objecttab import ObjectTab
+    tab = win.findChild(ObjectTab)
+    r = ex.execute("mouse_script", {"speed": 0, "picture": False, "steps": [
+        {"do": "tab", "name": "Part"},
+        {"do": "choose", "field": "object", "text": "Bracket"}]})
+    assert r["completed"], r
+    assert tab.combo.currentText().endswith("Bracket")
