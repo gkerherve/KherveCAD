@@ -626,7 +626,9 @@ def start(window, kind, choice=None):
                 and not any(sketch_regions.used(s) for s in _shapes(group)):
             group.params[KEY] = kind
             return apply(window.model, group, part, kind)
-    plane = _plane_sketch(window, nodes)
+    # (an Extruded Cut keeps its window: depth, Through All...)
+    plane = _plane_sketch(window, nodes) if kind != "extruded_cut" \
+        else None
     if plane is not None:
         # shapes of a sketch on Front / Top / Right (not a face sketch):
         # cut them into the part built before the sketch, as a face

@@ -121,3 +121,24 @@ def test_the_2d_view_shows_the_pencil(setup):
              {"do": "press", "button": "line"}])
     cur = w.view2d.cursor()
     assert not cur.pixmap().isNull()          # a painted pencil
+
+
+def test_extruded_cut_on_a_plane_sketch_opens_its_window(setup):
+    w, ex = setup
+    _sphere_by_mouse(ex)
+    out = run(ex, [{"do": "key", "key": "Escape", "in": "3d"},
+                   {"do": "tab", "name": "Sketch"},
+                   {"do": "tree", "name": "Top Plane"},
+                   {"do": "press", "button": "create_sketch"},
+                   {"do": "wait", "seconds": 1.0},
+                   {"do": "press", "button": "circle"},
+                   {"do": "click", "in": "sketch", "at": [0, 0]},
+                   {"do": "click", "in": "sketch", "at": [5, 0]},
+                   {"do": "key", "key": "Escape", "in": "sketch"},
+                   {"do": "key", "key": "Escape", "in": "sketch"},
+                   {"do": "tab", "name": "Features"},
+                   {"do": "press", "button": "extruded_cut"},
+                   {"do": "choose", "field": "extent",
+                    "text": "Through All - Both"},
+                   {"do": "ok"}])
+    assert "difference" in _types(w)
