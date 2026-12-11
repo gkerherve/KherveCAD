@@ -161,9 +161,11 @@ class WorkTreeTab(QWidget):
             b.setText(language.tr(text))
             b.setIcon(icons.icon(glyph))
             b.setIconSize(QSize(18, 18))
-            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+            # icons only (2026-12-11, the user: a narrower left column —
+            # the three captions alone made it 470 px wide)
+            b.setToolButtonStyle(Qt.ToolButtonIconOnly)
             b.setAutoRaise(True)
-            b.setToolTip(language.tr(tip))
+            b.setToolTip(language.tr(text) + " — " + language.tr(tip))
             b.clicked.connect(slot)
             row.addWidget(b)
         row.addStretch(1)

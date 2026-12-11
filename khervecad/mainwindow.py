@@ -147,7 +147,7 @@ class MainWindow(QMainWindow):
         split.setStretchFactor(1, 1)
         # a wider left column so property fields (often expressions like
         # "seat_w - inset - leg_t") are readable
-        split.setSizes([430, 970])
+        split.setSizes([320, 1080])
         self.setCentralWidget(split)
         self._left_column = left              # folded away by Vibe Model
         # zoom / pan / focus buttons floating on both views
@@ -2381,6 +2381,8 @@ class MainWindow(QMainWindow):
         # View menu: off this bar since 2026-11-10, the user)
         from . import viewbar3d
         viewbar3d.add_window_controls(self)
+        from . import quadview        # Top / Front / Right beside the 3D
+        quadview.install(self)
 
     def _build_cut_menu(self, view_menu):
         """View ▸ Cut Through (cut_ui.py)."""

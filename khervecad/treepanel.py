@@ -2087,8 +2087,9 @@ class BuilderPanel(QTabWidget):
         box.setContentsMargins(4, 4, 4, 0)
         box.setSpacing(4)
         row = QHBoxLayout()
-        self.fn_check = QCheckBox(language.tr("Common segments ($fn)"))
+        self.fn_check = QCheckBox("$fn")    # (short: a narrower column)
         self.fn_check.setToolTip(language.tr(
+            "Common segments ($fn). "
             "Force one segment count on every round object — cylinders, "
             "spheres and revolved flanges — overriding their own $fn"))
         self.fn_check.setChecked(model.global_fn_on)

@@ -6448,6 +6448,23 @@ into a new module and import.
                        selection highlight on close. MCP:
                        `mass_properties`, `check_printability`,
                        `check_interference` (read-only).
+  - `quadview.py` — **Four views** (2026-12-11, the user: top, front,
+                       side and 3D at the same time, the 3D still turning).
+                       A grid button on the 3D view's bottom bar
+                       (`bar.buttons["quad"]`, QSettings `render_quad`)
+                       splits the 3D area in four: Top over Front on the
+                       left, the LIVE 3D view over Right on the right. The
+                       3D view was moved once into `win._quad_host` (a 2 x 2
+                       grid that follows its show / hide); the flat panes
+                       are square-on orthographic `View3D.snapshot`s,
+                       redrawn one a tick by a 350 ms timer when the mesh
+                       serial, style, cut or their size changes, never
+                       during a drag; a double-click on a pane turns the 3D
+                       view to it. Off, the grid's other row / column get
+                       stretch 0 (an empty one still took half). Same day
+                       the left column went from 474 to 320 px: the first
+                       tab's three buttons are icons, the Main tab's
+                       segments box reads "$fn".
   - `mouse_script.py` — **mouse scripts** (2026-12-10, the user: HUMAN
                        SLOW mode by computer-use took half a minute a
                        click; "can it be done in the MCP"). MCP
