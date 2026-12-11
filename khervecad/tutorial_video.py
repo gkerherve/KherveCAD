@@ -287,6 +287,20 @@ class Recorder:
         p.setBrush(Qt.NoBrush)
         p.drawRect(target)
 
+    def _sketch_cursor(self):
+        """The bitmap cursor (a sketch tool's pencil, Smart Dimension's
+        pointer) of the widget under the drawn pointer, else None."""
+        try:
+            w = self.win.childAt(QPoint(int(self.pos.x()),
+                                        int(self.pos.y())))
+            cur = w.cursor() if w is not None else None
+        except (RuntimeError, AttributeError):
+            return None
+        if cur is None or cur.shape() != Qt.BitmapCursor or \
+                cur.pixmap().isNull():
+            return None
+        return cur
+
     def _paint_pointer(self, p):
         p.save()
         p.translate(self.pos.x(), self.pos.y())
@@ -294,6 +308,14 @@ class Recorder:
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(255, 80, 40, 90))
             p.drawEllipse(QPointF(0, 0), 14, 14)
+        cur = self._sketch_cursor()
+        if cur is not None:      # the app's own pen / dimension pointer
+            pm, hot = cur.pixmap(), cur.hotSpot()
+            r = pm.devicePixelRatio() or 1.0
+            p.scale(1.15, 1.15)
+            p.drawPixmap(QPointF(-hot.x() / r, -hot.y() / r), pm)
+            p.restore()
+            return
         p.scale(1.15, 1.15)
         path = pointer_path()
         p.translate(1.2, 1.6)

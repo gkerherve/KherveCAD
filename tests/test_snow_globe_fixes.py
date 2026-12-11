@@ -281,3 +281,27 @@ def test_r55_on_a_half_disc_keeps_it_a_half_circle(setup):
     chord = ((p["x2"] - p["x1"]) ** 2 + (p["y2"] - p["y1"]) ** 2) ** 0.5
     assert abs(chord - 110) < 1e-3
     assert abs(abs(float(p["bulge"])) - 1) < 1e-6
+
+
+def test_the_mouse_script_pointer_is_the_sketch_pen(setup):
+    w, ex = setup
+    from khervecad import mouse_script, sketch_cursor
+    seen = {}
+    real = mouse_script._Pointer._cursor_key
+
+    def spy(self):
+        key = real(self)
+        seen[key] = True
+        return key
+    mouse_script._Pointer._cursor_key = spy
+    try:
+        run(ex, [{"do": "tab", "name": "Sketch"},
+                 {"do": "press", "button": "create_sketch"},
+                 {"do": "click", "in": "3d", "plane": "Top"},
+                 {"do": "press", "button": "circle"},
+                 {"do": "click", "in": "sketch", "at": [0, 0]},
+                 {"do": "click", "in": "sketch", "at": [10, 0]}])
+    finally:
+        mouse_script._Pointer._cursor_key = real
+    pen = sketch_cursor.for_tool("circle").pixmap().cacheKey()
+    assert pen in seen

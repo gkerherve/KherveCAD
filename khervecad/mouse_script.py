@@ -122,6 +122,29 @@ class _Pointer(QWidget):
         """Put the tip over pos_ (window coordinates of the main one)."""
         self.move(self.win.mapToGlobal(self.pos_)
                   - QPoint(self.TIP, self.TIP))
+        key = self._cursor_key()
+        if key != getattr(self, "_shown", None):
+            self._shown = key
+            self.update()
+
+    def _cursor(self):
+        """The bitmap cursor of the widget under the tip (a sketch tool's
+        pencil, Smart Dimension's or a relation's pointer), else None
+        (2026-12-11, the user: the same pen in mouse mode as in the
+        app)."""
+        try:
+            w = self.win.childAt(self.pos_)
+            cur = w.cursor() if w is not None else None
+        except RuntimeError:
+            return None
+        if cur is None or cur.shape() != Qt.BitmapCursor or \
+                cur.pixmap().isNull():
+            return None
+        return cur
+
+    def _cursor_key(self):
+        cur = self._cursor()
+        return None if cur is None else cur.pixmap().cacheKey()
 
     def paintEvent(self, _event):
         from .tutorial_video import pointer_path
@@ -132,6 +155,14 @@ class _Pointer(QWidget):
             r = 6 + 22 * (1.0 - self.ring)
             p.setPen(QPen(QColor(255, 140, 0, int(230 * self.ring)), 3))
             p.drawEllipse(tip, r, r)
+        cur = self._cursor()
+        if cur is not None:              # the app's own pen / dimension
+            pm = cur.pixmap()
+            hot = cur.hotSpot()
+            ratio = pm.devicePixelRatio() or 1.0
+            p.drawPixmap(QPointF(tip.x() - hot.x() / ratio,
+                                 tip.y() - hot.y() / ratio), pm)
+            return
         p.translate(tip)
         p.setPen(QPen(QColor(255, 255, 255), 1.6))
         p.setBrush(QColor(20, 20, 20))
