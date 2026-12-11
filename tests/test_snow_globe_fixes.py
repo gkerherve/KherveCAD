@@ -188,3 +188,30 @@ def test_a_cut_undone_can_be_made_again_on_the_same_sketch(setup):
     run(ex, [{"do": "press", "button": "undo"}, {"do": "wait", "seconds": 0.3}]
         + steps[1:])
     assert "difference" in _types(w)
+
+
+def test_one_undo_takes_back_the_whole_feature(setup):
+    w, ex = setup
+    _sphere_by_mouse(ex)
+    n_before = len(_types(w))
+    run(ex, [{"do": "key", "key": "Escape", "in": "3d"},
+             {"do": "tab", "name": "Sketch"},
+             {"do": "tree", "name": "Top Plane"},
+             {"do": "press", "button": "create_sketch"},
+             {"do": "wait", "seconds": 1.0},
+             {"do": "press", "button": "circle"},
+             {"do": "click", "in": "sketch", "at": [0, 0]},
+             {"do": "click", "in": "sketch", "at": [5, 0]},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "tab", "name": "Features"},
+             {"do": "press", "button": "extruded_cut"},
+             {"do": "choose", "field": "extent", "text": "Through All - Both"},
+             {"do": "choose", "field": "extent", "text": "Blind"},
+             {"do": "type", "field": "height", "text": "25"},
+             {"do": "ok"},
+             {"do": "wait", "seconds": 0.3},
+             {"do": "press", "button": "undo"},
+             {"do": "wait", "seconds": 0.3}])
+    assert "difference" not in _types(w)      # the whole cut went
+    assert "circle" in _types(w)              # its sketch stays

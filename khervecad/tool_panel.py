@@ -279,6 +279,7 @@ class ToolPanel(QFrame):
 
     def open(self):
         self.setStyleSheet(_qss())             # the theme of the moment
+        self._begin_step()
         self.show()
         self.adjustSize()
         self.place()
@@ -323,8 +324,45 @@ class ToolPanel(QFrame):
         except RuntimeError:               # the view is already gone
             pass
 
+    # ------------------------------------------------- one undo step
+    # Everything done while the window is open — the feature it made,
+    # each typed value, OK — is ONE undo step, as in SolidWorks
+    # (2026-12-11, the user's snow globe: undo after an Extruded Cut only
+    # took back its last typed depth, the cut stayed).
+    def _model(self):
+        try:
+            return getattr(self.view.window(), "model", None)
+        except RuntimeError:
+            return None
+
+    def _begin_step(self):
+        if getattr(self, "_step_open", False):
+            return
+        model = self._model()
+        if model is None or not hasattr(model, "undo_stack"):
+            return
+        import time
+        # (the feature's own capture is still waiting on its 0 ms timer:
+        # it is pushed after this, and every later one merges into it)
+        model._merge_since = time.monotonic()
+        self._step_open = True
+
+    def _end_step(self):
+        if not getattr(self, "_step_open", False):
+            return
+        self._step_open = False
+        model = self._model()
+        if model is None:
+            return
+        try:
+            model._capture()                   # the last typed value
+        except Exception:
+            pass
+        model._merge_since = None
+
     def hideEvent(self, event):
         super().hideEvent(event)
+        self._end_step()
         if getattr(self, "_beside", False):
             self._give_back_focus()
 

@@ -2075,6 +2075,13 @@ class _SnapshotCommand(QUndoCommand):
         return 1
 
     def mergeWith(self, other):
+        # a tool window is open (ToolPanel): everything since it opened
+        # joins the feature's own step — one Ctrl+Z per feature
+        since = getattr(self.model, "_merge_since", None)
+        if since is not None and self.stamp >= since:
+            self.new_state = other.new_state
+            self.stamp = other.stamp
+            return True
         if time.monotonic() - self.stamp > self.model.UNDO_MERGE_S:
             return False
         self.new_state = other.new_state
