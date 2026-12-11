@@ -2868,8 +2868,10 @@ class SketchView(QGraphicsView):
         if event.button() == Qt.MiddleButton and \
                 getattr(self, "_pan_last", None) is not None:
             self._pan_last = None
-            self.setCursor(Qt.CrossCursor if self.scene().tool != SELECT
-                           else Qt.ArrowCursor)
+            from . import sketch_cursor
+            sketch_cursor.apply(self, self.scene().tool,
+                                Qt.CrossCursor if self.scene().tool != SELECT
+                                else Qt.ArrowCursor)
             event.accept()
             return
         super().mouseReleaseEvent(event)
@@ -2891,7 +2893,10 @@ class SketchView(QGraphicsView):
             self.setCursor(Qt.ArrowCursor)
         else:
             self.setDragMode(QGraphicsView.NoDrag)
-            self.setCursor(Qt.CrossCursor)
+            # SolidWorks' pencil (with what the tool draws) / dimension
+            # pointer; the cross for the rest
+            from . import sketch_cursor
+            sketch_cursor.apply(self, tool, Qt.CrossCursor)
 
     def drawBackground(self, painter, rect):
         super().drawBackground(painter, rect)

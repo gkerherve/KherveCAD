@@ -581,6 +581,13 @@ def start(window, kind, choice=None):
     from . import face_sketch, sketch_choice, sketch_regions
     tree = window.builder.active_tree()
     nodes = tree.selected_nodes()
+    if not nodes and choice is None and kind not in BOSS:
+        # the sketch just left (SolidWorks keeps it selected): cut with
+        # it, no tree click (2026-12-11, the user's snow globe — Revolved
+        # Cut asked for a face with the profile drawn and waiting)
+        nodes = sketch_regions.last_sketch(window)
+        if nodes:
+            tree.select_nodes(nodes)
     if choice is None:
         choice = sketch_choice.ask(window, ALL[kind][0],
                                    _usable(window, kind, nodes))
@@ -619,6 +626,13 @@ def start(window, kind, choice=None):
                 and not any(sketch_regions.used(s) for s in _shapes(group)):
             group.params[KEY] = kind
             return apply(window.model, group, part, kind)
+    plane = _plane_sketch(window, nodes)
+    if plane is not None:
+        # shapes of a sketch on Front / Top / Right (not a face sketch):
+        # cut them into the part built before the sketch, as a face
+        # sketch is — Revolved Cut about the sketch's Y axis
+        group, part = plane
+        return apply(window.model, group, part, kind)
     if kind == "extruded_cut" and nodes and \
             sketch_regions.extrude_selection(window, nodes, cut=True):
         return None                     # the selected shapes, cut whole
@@ -764,6 +778,24 @@ def _on_plane(window, kind, in_3d):
         "%s: click the Front, Top or Right plane to sketch on." % label,
         10000)
     return None
+
+
+def _plane_sketch(window, nodes):
+    """(sketch, part) when *nodes* are the shapes of ONE unused sketch
+    that is not a face sketch (a Front / Top / Right one) with a part
+    built before it; else None."""
+    from . import face_sketch, sketch_regions
+    from .model import SHAPE_2D
+    shapes = [n for n in nodes if n.category == SHAPE_2D]
+    if not shapes or len(shapes) != len(nodes):
+        return None
+    group = shapes[0].parent
+    if group is None or any(n.parent is not group for n in shapes) or \
+            face_sketch.group_of(group) is not None or \
+            any(sketch_regions.used(s) for s in _shapes(group)):
+        return None
+    part = _part_below(window, group)
+    return (group, part) if part is not None else None
 
 
 def _part_below(window, group):

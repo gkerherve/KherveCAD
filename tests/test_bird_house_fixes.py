@@ -268,3 +268,35 @@ def test_smart_dimension_clicks_follow_the_shape(setup):
     rect = next(n for n in win.model.root.walk() if n.type == "rect")
     assert abs(rect.params["width"] - 10.5) < 1e-6
     assert abs(rect.params["height"] - 16.5) < 1e-6
+
+
+def test_extrude_opens_its_window_on_the_sketch_just_left(setup,
+                                                         monkeypatch):
+    """Two Esc left the sketch with nothing selected, and Extruded Boss
+    asked for a click on a region; SolidWorks keeps the finished sketch
+    selected and opens the Extrude window on it (the user)."""
+    from khervecad import sketch_choice
+    monkeypatch.setattr(sketch_choice, "ask_hook", None)   # the real bar
+    win, ex = setup
+    steps = [
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Front"},
+        {"do": "frame", "rect": [-12, -4, 24, 24]},
+        {"do": "press", "button": "rect"},
+        {"do": "click", "in": "sketch", "at": [-5, 1]},
+        {"do": "click", "in": "sketch", "at": [5, 9]},
+        {"do": "key", "key": "Escape", "in": "sketch"},
+        {"do": "key", "key": "Escape", "in": "sketch"},
+        {"do": "tab", "name": "Features"}]
+    out = ex.execute("mouse_script", {"speed": 0, "picture": False,
+                                      "steps": steps})
+    assert all(r["ok"] for r in out["steps"]), out["steps"]
+    win.builder.active_tree().clearSelection()     # as after a Stop
+    out = ex.execute("mouse_script", {"speed": 0, "picture": False, "steps": [
+        {"do": "press", "button": "linear_extrude"},
+        {"do": "type", "field": "height", "text": "4"},
+        {"do": "ok"}]})
+    assert all(r["ok"] for r in out["steps"]), out["steps"]
+    ext = [n for n in win.model.root.walk() if n.type == "linear_extrude"]
+    assert len(ext) == 1 and abs(float(ext[0].params["height"]) - 4) < 1e-6

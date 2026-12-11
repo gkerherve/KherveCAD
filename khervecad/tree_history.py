@@ -267,10 +267,34 @@ def clicked(tree, item):
                                                None):
         from . import mirror_feature          # the Mirror window's plane
         mirror_feature.plane_row(win, role[6:])
+    elif role.startswith("plane:") and _new_plane_sketch(win, role[6:]):
+        pass                       # a sketch was open: a new one there
     elif role.startswith("plane:") and hasattr(win, "statusBar"):
         win.statusBar().showMessage(language.tr(
             "Click Sketch (or double-click) to sketch on this plane"),
             4000)
+    return True
+
+
+def _new_plane_sketch(win, plane):
+    """A plane row clicked while a sketch is open: leave that sketch and
+    open a NEW one on the plane, in the 2D sketch (2026-12-11, the
+    user's snow globe: Sketch Mode with the revolve still selected
+    reopened the revolve's sketch, the Top Plane click did nothing and
+    the next Sketch press closed it — the new sketch never came)."""
+    from . import sketch_mode
+    if not sketch_mode.active(win) or not (
+            sketch_mode.sketching(win) or sketch_mode._in_3d(win)):
+        return False
+    from . import normal_to
+    from PyQt5.QtCore import QTimer
+    if sketch_mode._in_3d(win):
+        win._sketch3d_tool.finish()
+    else:
+        sketch_mode.finish(win)
+    # after finish()'s own turn back (a 0 ms timer)
+    QTimer.singleShot(0, lambda: QTimer.singleShot(
+        0, lambda: normal_to.turn_to(win, plane)))
     return True
 
 

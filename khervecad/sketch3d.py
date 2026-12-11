@@ -155,7 +155,8 @@ class Sketch3DTool:
         from PyQt5.QtCore import Qt
         v = self.view
         v.setMouseTracking(True)
-        v.setCursor(Qt.CrossCursor)
+        from . import sketch_cursor
+        sketch_cursor.apply(v, self.mode, Qt.CrossCursor)
         v.setFocus(Qt.OtherFocusReason)
         self.window._sketch3d_tool = self
         self._sync_button()
@@ -722,6 +723,9 @@ class Sketch3DTool:
     def set_mode(self, mode):
         self.scene_tool = None
         self.mode = mode
+        from PyQt5.QtCore import Qt
+        from . import sketch_cursor
+        sketch_cursor.apply(self.view, mode, Qt.CrossCursor)
         self.points = []
         self._say()
         self.view.update()
@@ -1022,6 +1026,8 @@ class Sketch3DTool:
                 self.points = []
         if node is not None:
             self.made.append(node)
+            from . import sketch_regions
+            sketch_regions.note_drawn(self.window, node)
             try:                 # tied to what it was drawn on
                 from . import face_outline
                 face_outline.pin(self.window.view2d.scene(), model, node)

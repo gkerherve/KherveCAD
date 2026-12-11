@@ -1001,6 +1001,37 @@ def free_shapes(window):
             and n.visible and not used(n)]
 
 
+def last_sketch(window):
+    """The shapes of the ONE sketch no feature uses yet, else [].
+
+    SolidWorks leaves the sketch just finished selected, so Extruded
+    Boss opens its window on it; here leaving the sketch (Esc, Exit
+    Sketch) clears the selection and the Boss asked for a click on the
+    sketch's region instead (2026-12-11, the user: "Extrude opens its
+    window without the tree click"). Construction shapes (a reference
+    point copied in for a dimension, a centerline) do not count and are
+    not extruded; two free sketches still ask which."""
+    from .sketch_tools2 import is_construction
+    shapes = [n for n in free_shapes(window) if not is_construction(n)]
+    parents = {id(n.parent) for n in shapes}
+    if len(parents) != 1:
+        return []
+    # ... and only a sketch DRAWN here, by hand: an old loose shape (a
+    # program's, a file's) still gets the toggles to choose with
+    drawn = getattr(window, "_last_drawn", None)
+    if drawn is None or drawn.parent is None or \
+            id(drawn.parent) not in parents:
+        return []
+    return shapes
+
+
+def note_drawn(window, node):
+    """A shape drawn by mouse (2D sketch or 3D sketch): its sketch is the
+    one `last_sketch` may hand to Extrude / Revolve / Cut."""
+    if window is not None and node is not None:
+        window._last_drawn = node
+
+
 def sketch_container(window):
     """The group whose sketch shapes overlap into regions: the selected
     shape's, else the first in the scope with two or more."""

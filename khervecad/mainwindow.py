@@ -1187,6 +1187,13 @@ class MainWindow(QMainWindow):
             return
         from . import cut_feature
         boss = cut_feature.BOSS_OF_OP.get(op)
+        if boss and not nodes and op in ("linear_extrude", "rotate_extrude"):
+            # the sketch just left, as SolidWorks keeps it selected: the
+            # Extrude window opens on it, no tree click (the user)
+            from . import sketch_regions
+            nodes = sketch_regions.last_sketch(self)
+            if nodes:
+                tree.select_nodes(nodes)
         if boss and self._boss_elsewhere(nodes, boss):
             return
         if op in ("linear_extrude", "rotate_extrude") and nodes:
@@ -1545,6 +1552,8 @@ class MainWindow(QMainWindow):
             f"Size  X {dx:.1f} · Y {dy:.1f} · Z {dz:.1f} {self._unit()}")
 
     def _node_created(self, node):
+        from . import sketch_regions
+        sketch_regions.note_drawn(self, node)
         from . import face_outline           # placed on the face: pinned
         try:
             face_outline.pin(self.view2d.scene(), self.model, node)

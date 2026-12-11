@@ -74,6 +74,9 @@ class Bench:
             params = dict(params, width=0.2)   # a sketch curve, not a band
         node = self.model.add_node(type_, params, parent=self.parent())
         self.made.append(node)
+        from . import sketch_regions
+        sketch_regions.note_drawn(getattr(self.sketch, "window", None),
+                                  node)
         return node
 
     def parent(self):
@@ -125,6 +128,9 @@ def use(sketch, tool):
     sketch.scene_tool = tool
     sketch.bench = Bench(sketch, tool)
     sketch.points = []
+    from PyQt5.QtCore import Qt
+    from . import sketch_cursor
+    sketch_cursor.apply(sketch.view, tool, Qt.CrossCursor)
     say(sketch)
     sketch.view.update()
 

@@ -1,0 +1,123 @@
+# KherveCAD — what the snow globe built by mouse found wrong
+# Copyright (C) 2026 Gwilherm Kerherve
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License v3 or later.
+"""2026-12-11: the Too Tall Toby snow globe built by mouse. A Revolved
+Cut asked for a face though its profile was drawn and waiting; a Top
+Plane row clicked while the revolve's sketch was open did nothing; and
+the sketch tools showed a plain cross, not SolidWorks' pencil."""
+import pytest
+
+from khervecad import sketch_choice, sketch_cursor, toolbar_style
+from khervecad.mcp_tools import McpToolExecutor
+
+
+@pytest.fixture(scope="module")
+def app():
+    from PyQt5.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def setup(app, monkeypatch):
+    from PyQt5.QtTest import QTest
+    from khervecad.mainwindow import MainWindow
+    monkeypatch.setattr(sketch_choice, "ask_hook", None)
+    w = MainWindow()
+    w.resize(1600, 960)
+    toolbar_style.apply(w, "SolidWorks", remember=False)
+    w.show()
+    QTest.qWait(100)
+    w.builder.history_btn.setChecked(True)     # the user's History view
+    yield w, McpToolExecutor(w)
+    w.builder.history_btn.setChecked(False)
+    from khervecad import tree_history
+    tree_history.set_enabled(False)
+    w._dirty = False
+    w.close()
+
+
+def run(ex, steps):
+    out = ex.execute("mouse_script", {"speed": 0, "picture": False,
+                                      "steps": steps})
+    assert out["completed"], out.get("stopped")
+    return out
+
+
+def _sphere_by_mouse(ex):
+    run(ex, [{"do": "tab", "name": "Sketch"},
+             {"do": "press", "button": "create_sketch"},
+             {"do": "click", "in": "3d", "plane": "Front"},
+             {"do": "press", "button": "arc_center"},
+             {"do": "click", "in": "sketch", "at": [0, 30]},
+             {"do": "click", "in": "sketch", "at": [0, 10]},
+             {"do": "click", "in": "sketch", "at": [0, 50]},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "press", "button": "line"},
+             {"do": "click", "in": "sketch", "at": [0, 50]},
+             {"do": "click", "in": "sketch", "at": [0, 10]},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "tab", "name": "Features"},
+             {"do": "press", "button": "rotate_extrude"}])
+
+
+def _types(w):
+    return [n.type for n in w.model.root.walk()]
+
+
+def test_a_plane_row_clicked_while_sketching_opens_a_new_sketch(setup):
+    w, ex = setup
+    _sphere_by_mouse(ex)
+    assert "rotate_extrude" in _types(w)
+    run(ex, [{"do": "key", "key": "Escape", "in": "3d"},
+             {"do": "tab", "name": "Sketch"},
+             {"do": "press", "button": "create_sketch"},  # the revolve's
+             {"do": "tree", "name": "Top Plane"},
+             {"do": "wait", "seconds": 1.5}])
+    out = run(ex, [{"do": "wait", "seconds": 0.2}])
+    assert out["screen"]["sketch_mode"]
+    assert out["screen"]["on_screen"]["sketch"]
+    assert w.view2d.scene().plane.startswith("Top")
+
+
+def test_revolved_cut_takes_the_sketch_just_drawn(setup):
+    w, ex = setup
+    _sphere_by_mouse(ex)
+    run(ex, [{"do": "key", "key": "Escape", "in": "3d"},
+             {"do": "tab", "name": "Sketch"},
+             {"do": "tree", "name": "Front Plane"},
+             {"do": "press", "button": "create_sketch"},
+             {"do": "wait", "seconds": 1.0},
+             {"do": "press", "button": "arc_center"},
+             {"do": "click", "in": "sketch", "at": [0, 30]},
+             {"do": "click", "in": "sketch", "at": [0, 15]},
+             {"do": "click", "in": "sketch", "at": [0, 45]},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "press", "button": "line"},
+             {"do": "click", "in": "sketch", "at": [0, 45]},
+             {"do": "click", "in": "sketch", "at": [0, 15]},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "key", "key": "Escape", "in": "sketch"},
+             {"do": "tab", "name": "Features"},
+             {"do": "press", "button": "revolved_cut"}])
+    assert "difference" in _types(w)
+
+
+def test_sketch_tools_wear_the_pencil(app):
+    assert sketch_cursor.kind_of("line") == "pencil:line"
+    assert sketch_cursor.kind_of("circle") == "pencil:circle"
+    assert sketch_cursor.kind_of("con_dimension") == "dimension"
+    assert sketch_cursor.kind_of("con_vertical") == "relation"
+    assert sketch_cursor.kind_of("select") is None
+    assert sketch_cursor.for_tool("rect") is not None
+
+
+def test_the_2d_view_shows_the_pencil(setup):
+    w, ex = setup
+    run(ex, [{"do": "tab", "name": "Sketch"},
+             {"do": "press", "button": "create_sketch"},
+             {"do": "click", "in": "3d", "plane": "Top"},
+             {"do": "press", "button": "line"}])
+    cur = w.view2d.cursor()
+    assert not cur.pixmap().isNull()          # a painted pencil
