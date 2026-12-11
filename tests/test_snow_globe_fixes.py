@@ -142,3 +142,19 @@ def test_extruded_cut_on_a_plane_sketch_opens_its_window(setup):
                     "text": "Through All - Both"},
                    {"do": "ok"}])
     assert "difference" in _types(w)
+
+
+def test_undo_stops_at_the_opened_file_and_its_part_opens(setup, tmp_path):
+    w, ex = setup
+    ex.execute("apply_code", {"code": "module Globe() { sphere(10); }\n"
+                                      "Globe();\n"})
+    path = str(tmp_path / "g.kcad")
+    ex.execute("save_document", {"path": path})
+    ex.execute("new_document", {})
+    from PyQt5.QtTest import QTest
+    w._open_path(path, confirm=False)
+    QTest.qWait(50)
+    assert not w.model.undo_stack.canUndo()     # nothing before the file
+    w.builder.setCurrentWidget(w.builder.object_tab)
+    part = w.builder.object_tab.active_component()
+    assert part is not None and part.name == "Globe"

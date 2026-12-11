@@ -1341,6 +1341,13 @@ class DocumentModel(QObject):
                            "city": self.city,
                            "collections": self.collections})
 
+    def reset_history(self):
+        """A document just opened: its state is where undo stops (an
+        undo after File ▸ Open emptied the window, 2026-12-11)."""
+        self._capture_timer.stop()
+        self.undo_stack.clear()
+        self._last_state = self._serialize()
+
     def _schedule_capture(self):
         """Capture one undo snapshot per event-loop cycle, so a
         multi-step operation (wrap + rename + ...) is one undo step."""

@@ -2824,6 +2824,7 @@ class MainWindow(QMainWindow):
         self._path = path
         self._dirty = False
         self._fitted = False
+        self.model.reset_history()            # undo stops at the file
         self.view3d.user_moved = False        # fresh document, frame it
         self._add_recent(path)
         # the explorer of every assembly and Object, none of them open

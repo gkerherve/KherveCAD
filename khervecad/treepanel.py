@@ -2265,6 +2265,14 @@ class BuilderPanel(QTabWidget):
         if widget is self._main_page:
             self._set_code_scope(0)
         elif widget is self.object_tab:
+            if self.object_tab.active_component() is None:
+                # the document's ONE part: open it (2026-12-11, the
+                # user's snow globe reopened from file — the Part tab
+                # stood empty and the next sketch became a new Object)
+                parts = [c for c in self.model.root.children
+                         if c.type == "component" and c.visible]
+                if len(parts) == 1:
+                    self.object_tab.set_active(parts[0])
             self._set_code_scope(
                 1 if self.object_tab.active_component() else 0)
 
