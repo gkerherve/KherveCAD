@@ -241,7 +241,7 @@ def start(window, node) -> bool:
 
     def arm():
         view.start_pick(on_pick, groups=[(node, world)], banner=banner(),
-                        ignore_miss=True,
+                        ignore_miss=True, keep_nav=True,
                         labeler=labeler)
         view.pick_lines = list(pending["lines"])   # what is picked so far
         view.update()

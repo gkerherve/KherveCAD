@@ -919,7 +919,7 @@ class View3D(QWidget):
 
     def start_pick(self, callback, groups=None, banner="",
                    labeler=None, extend=None, done=True,
-                   ignore_miss=False):
+                   ignore_miss=False, keep_nav=False):
         """Enter pick mode: the next left click on the model picks a
         face or edge and *callback* receives its description (world
         coordinates); right click or Esc cancels. While armed, the
@@ -946,7 +946,9 @@ class View3D(QWidget):
         self._pick_hover = None
         self.lighting_bar.hide()             # nothing between you and the pick
         if getattr(self, "nav_bar", None) is not None and \
-                not getattr(self, "keep_nav_in_pick", False):
+                not (keep_nav or getattr(self, "keep_nav_in_pick", False)):
+            # (keep_nav: a fillet's edges are reached by turning and
+            # zooming — the view cube and zooms stay, 2026-12-11)
             # (the Boss / Cut / Sketch toggles keep it: turning and
             # zooming to reach a face is part of choosing one — the user)
             self.nav_bar.hide()

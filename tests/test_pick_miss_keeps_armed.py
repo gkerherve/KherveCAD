@@ -39,3 +39,19 @@ def test_other_picks_still_hear_a_miss():
     assert got == [None] and v._pick_cb is None
     w._dirty = False
     w.close()
+
+
+def test_a_fillet_pick_keeps_the_view_bar():
+    """Edges are reached by turning and zooming: the bottom bar (view
+    cube, zooms) stays while a fillet pick runs."""
+    w = _window()
+    v = w.view3d
+    v.start_pick(lambda desc: None, done=True, ignore_miss=True,
+                 keep_nav=True)
+    assert v.nav_bar.isVisible()
+    v.cancel_pick()
+    v.start_pick(lambda desc: None)
+    assert not v.nav_bar.isVisible()
+    v.cancel_pick()
+    w._dirty = False
+    w.close()
