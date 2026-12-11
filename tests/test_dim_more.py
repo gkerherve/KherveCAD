@@ -318,3 +318,13 @@ def test_the_far_side_of_an_arc():
     sc.add(m, g, "point_line", ["1.c", "0.l"], 35.0,
            extra={"rim": {"0": "max"}})
     assert flat.params["x1"] == pytest.approx(cx + r - 35, abs=1e-3)
+
+
+def test_a_line_then_an_arc_is_a_distance_from_its_centre():
+    from khervecad import sketch_constrain_ui as ui
+    _m, _g, (flat, arc) = _sketch(
+        ("line", dict(x1=52, y1=-9, x2=52, y2=9, width=0.2)),
+        ("line", dict(x1=79.4, y1=-9.655, x2=79.4, y2=9.655, width=0.2,
+                      bulge=0.766)))
+    made = ui._smart((flat, "l", "line"), (arc, "o", "circle"))
+    assert made == ("point_line", [(arc, "c", "point"), (flat, "l", "line")])

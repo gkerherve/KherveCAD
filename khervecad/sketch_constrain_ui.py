@@ -1095,6 +1095,10 @@ def _centre(pick):
     node, name, _kind = pick
     if node.type == "circle":
         return (node, "c", "point")
+    if node.type == "line" and name == "o":
+        # an ARC measures from its centre too (a line then a fillet's arc
+        # "cannot be dimensioned together" — the thimble's 35, 2026-12-11)
+        return (node, "c", "point")
     if str(name).startswith("a"):
         return (node, "p1" if name == "a1" else "p2", "point")
     return pick
