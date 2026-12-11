@@ -278,14 +278,20 @@ def test_picking_an_edge_and_a_face_adds_local_seeds(window):
     seeds = fillet_pick.seeds_from_pick(dict(kind="face", tris=top),
                                         world, local)
     assert len(seeds) == 4
-    # the live flow: a click adds, Esc finishes and selects the fillet
+    # the live flow: a click is kept pending (drawn, not rebuilt), Esc
+    # writes every pick in ONE change and selects the fillet
+    before = list(node.params.get("edges") or [])
     window.view3d._pick_cb(dict(kind="edge", seg=seg), node)
-    assert node.params["edges"] == [[0.0, 0.0, 20.0, 40.0, 0.0, 20.0]]
+    assert (node.params.get("edges") or []) == before   # no rebuild yet
+    assert window.view3d.pick_lines                     # but drawn
     assert window.view3d._pick_cb is not None         # re-armed
     window.view3d._pick_cb(dict(kind="edge", seg=seg), node)  # dup
-    assert len(node.params["edges"]) == 1
+    changes = []
+    model.node_changed.connect(lambda n: changes.append(n))
     window.view3d.cancel_pick()
     assert window.view3d._pick_cb is None
+    assert node.params["edges"] == [[0.0, 0.0, 20.0, 40.0, 0.0, 20.0]]
+    assert changes.count(node) == 1                   # one rebuild
     assert validate(model.root) == {}
 
 

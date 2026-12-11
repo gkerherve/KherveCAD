@@ -141,6 +141,18 @@ pixel scale of each view from a known dimension and check unlabelled
 sizes against it; a disagreement over ~5 % means a misread — go back
 to table B. Third-angle vs first-angle: check the projection symbol.
 
+## 3b. Think MIRROR first — every part, every mode
+
+Before the first sketch, list the part's symmetry planes (top / bottom,
+front / back, left / right) and decide what to build ONCE: a half or a
+quarter with its bosses, cuts and fillets, then Mirror by plane (twice
+for two symmetries; HUMAN modes: the Features ▸ Mirror window, the body,
+then Front / Top / Right or a reference plane). Fillet only the quarter's
+edges — never the ones lying on a mirror plane. Say in the plan which
+features are mirrored. (25-WC-23 thimble, 2026-12-11: 14 R9 and 17 R4
+fillet edges clicked one by one on all four sides — the user: "when
+having a part, you should always think of mirroring".)
+
 ## 4. Three modes — ask which if the user did not say
 
 - **FAST** — one OpenSCAD program (apply_code). Below.

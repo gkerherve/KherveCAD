@@ -119,9 +119,26 @@ def face_from_pick(desc, world, local):
     return [round(v, 4) for v in centre] + [round(v, 6) for v in n]
 
 
+def _boundary(tris):
+    """A face's outline: the triangle sides used once, as segments."""
+    seen = {}
+    for t in tris:
+        for k in range(3):
+            a, b = t[k], t[(k + 1) % 3]
+            key = frozenset((_vkey(a), _vkey(b)))
+            seen[key] = None if key in seen else [list(a), list(b)]
+    return [s for s in seen.values() if s is not None]
+
+
 def start(window, node) -> bool:
     """Arm the pick for *node* (a fillet). Returns False when the part
-    has nothing to pick on."""
+    has nothing to pick on.
+
+    Clicks are kept PENDING — drawn on the part, counted in the banner —
+    and written to the fillet once, at Done / Esc / right-click: each
+    click used to rebuild the whole fillet, frozen seconds a click on the
+    thimble's 30k triangles (2026-12-11, the user: "a lot of loading when
+    you do fillet")."""
     world, local = meshes(window, node)
     if world is None:
         window.statusBar().showMessage(
@@ -130,23 +147,58 @@ def start(window, node) -> bool:
         return False
     view = window.view3d
     model = window.model
+    pending = {"edges": [], "faces": [], "lines": []}
+    creases = []                           # the pick mesh's, made once
 
     def count():
         return len(node.params.get("edges") or []) + \
-            len(node.params.get("faces") or [])
+            len(node.params.get("faces") or []) + \
+            len(pending["edges"]) + len(pending["faces"])
 
     def banner():
         n = count()
         picked = f" · {n} picked" if n else ""
         return (f"Fillet: click an edge to round it (a face rounds all "
-                f"its edges){picked} · Esc or right-click when done")
+                f"its edges){picked} · Done, Esc or right-click to apply")
 
     def labeler(desc, _key):
         return ("Edge — click to fillet" if desc.get("kind") == "edge"
                 else "Face — click to fillet every edge round it")
 
+    def run_of(seg):
+        """The whole tangent run through a clicked segment, to draw."""
+        try:
+            if not creases:
+                creases.extend(fillet.crease_edges(world))
+            ka, kb = _vkey(seg[0]), _vkey(seg[1])
+            for e in creases:
+                if {_vkey(e.a), _vkey(e.b)} == {ka, kb}:
+                    pts = fillet.chain(creases, e)
+                    pts = [list(p) for p in pts["points"]] + (
+                        [list(pts["points"][0])] if pts["closed"] else [])
+                    return [pts]
+        except Exception:                  # drawing only: never fail
+            pass
+        return [[list(seg[0]), list(seg[1])]]
+
+    def commit():
+        if not (pending["edges"] or pending["faces"]):
+            return
+        faces = [list(r) for r in (node.params.get("faces") or [])]
+        edges = [list(r) for r in (node.params.get("edges") or [])]
+        if pending["faces"]:
+            faces += pending["faces"]
+            if not pending["edges"]:
+                model.set_param(node, "faces", faces)
+                return
+            node.params["faces"] = faces   # one rebuild, by the edges
+        model.set_param(node, "edges", edges + pending["edges"])
+        pending["edges"], pending["faces"] = [], []
+
     def on_pick(desc, _key):
         if desc is None:                     # finished / cancelled
+            commit()
+            pending["lines"] = []
             window.statusBar().showMessage(
                 f"{node.name}: {count()} edge(s) / face(s) — the exact "
                 "render "
@@ -157,7 +209,8 @@ def start(window, node) -> bool:
             return
         row = face_from_pick(desc, world, local)
         if row is not None:
-            faces = [list(r) for r in (node.params.get("faces") or [])]
+            faces = [list(r) for r in (node.params.get("faces") or [])] + \
+                pending["faces"]
             same = any(all(abs(float(a) - float(b)) < 1e-3
                            for a, b in zip(row[3:], f[3:])) and
                        abs(sum((float(row[i]) - float(f[i])) * float(row[3 + i])
@@ -167,17 +220,20 @@ def start(window, node) -> bool:
                 window.statusBar().showMessage(
                     "That face is already in the fillet.", 3000)
             else:
-                faces.append(row)
-                model.set_param(node, "faces", faces)
+                pending["faces"].append(row)
+                pending["lines"] += _boundary(desc.get("tris") or ())
             arm()
             return
         seeds = seeds_from_pick(desc, world, local)
-        have = [list(r) for r in (node.params.get("edges") or [])]
+        have = [list(r) for r in (node.params.get("edges") or [])] + \
+            pending["edges"]
         new = [s for s in seeds if not any(
             all(abs(float(a) - float(b)) < 1e-3 for a, b in zip(s, h))
             for h in have)]
         if new:
-            model.set_param(node, "edges", have + new)
+            pending["edges"] += new
+            if desc.get("seg"):
+                pending["lines"] += run_of(desc["seg"])
         else:
             window.statusBar().showMessage(
                 "That edge is already in the fillet.", 3000)
@@ -187,6 +243,8 @@ def start(window, node) -> bool:
         view.start_pick(on_pick, groups=[(node, world)], banner=banner(),
                         ignore_miss=True,
                         labeler=labeler)
+        view.pick_lines = list(pending["lines"])   # what is picked so far
+        view.update()
 
     arm()
     return True
