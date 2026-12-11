@@ -616,8 +616,12 @@ def view_click(view, name):
     that standard view; already on it (or one of its quarter turns), the
     next quarter turn clockwise (the user) — gliding there, framed."""
     yaw0, pitch0 = view.VIEWS[name]
+    # Front, Back, Left and Right are each other's quarter turns: for
+    # those only the view itself counts as "on it", or Front picked while
+    # on Back turned a quarter instead (2026-12-11, the bird house)
+    turn = 360.0 if abs(pitch0) < 10.0 else 90.0
     on_it = abs(view.pitch - pitch0) < 0.5 and \
-        abs(((view.yaw - yaw0) % 90.0 + 45.0) % 90.0 - 45.0) < 0.5
+        abs(((view.yaw - yaw0) % turn + turn / 2) % turn - turn / 2) < 0.5
     if not on_it:
         view.set_view(name)
         return

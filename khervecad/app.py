@@ -10,6 +10,7 @@ the Free Software Foundation, either version 3 of the License, or
 
 import datetime
 import faulthandler
+import os
 import sys
 import tempfile
 import time
@@ -95,6 +96,11 @@ def main():
     faulthandler.enable(file=crash_file)
     install_excepthook()
 
+    # Qt's Cocoa raise() also ACTIVATES the process unless this is 0, so
+    # any panel or dialog raised while the user types in another app
+    # (a mouse script pressing a tool) took their keyboard away
+    # (2026-12-11, the user: typing in Outlook stopped).
+    os.environ.setdefault("QT_MAC_SET_RAISE_PROCESS", "0")
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setApplicationName("KherveCAD")

@@ -4385,7 +4385,17 @@ TOOLS = [
             "{four: true|false}; click / drag / wheel {in: 'top'|'front'|"
             "'right', world | px} act in that flat view, wheel {in, world "
             "| px, notches} zooms (+ in, - out) in any view, fit {in: "
-            "'top'} presses that view's Fit (rescale). A step may carry "
+            "'top'} presses that view's Fit (rescale). view {name: "
+            "'Front'|'Back'|'Left'|'Right'|'Top'|'Bottom'|'Isometric'} "
+            "turns the 3D view from its orientation button; a click on a "
+            "world point the part hides from this side is refused (it "
+            "would land on what is in front), so turn the view first. A "
+            "click waits until the view has finished turning (a plane "
+            "click opens the sketch after the turn). Sizes are set as a "
+            "person would: draw, then Smart Dimension (press "
+            "con_dimension, click the edge or two points, a placing "
+            "click, the value from `values`) — never by typing into "
+            "Properties. A step may carry "
             "expect: 'changed' to fail when the click did nothing. It "
             "stops at the first step that fails and says why; the answer "
             "has one row a step, `screen` as it is now and a picture of "
@@ -4399,8 +4409,8 @@ TOOLS = [
                       "description": "The steps, in order; omit to only "
                                      "describe the screen."},
             "speed": {"type": "number",
-                      "description": "3 = quick but followable "
-                                     "(default); 1 = slow, to explain; "
+                      "description": "1 = a speed the user can follow "
+                                     "(default); 3 = quicker; "
                                      "0 = no pauses."},
             "show_pointer": {"type": "boolean"},
             "stop_on_error": {"type": "boolean"},

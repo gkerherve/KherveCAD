@@ -192,7 +192,10 @@ def turn_to(window, plane, node=None, camera=None, face=None):
     view = window.view3d
     window._normal_to_saved = dict(
         yaw=view.yaw, pitch=view.pitch, projection=view.projection,
-        target=list(view.target), distance=view.distance)
+        target=list(view.target), distance=view.distance,
+        # a camera from before there was anything to frame (the empty
+        # document's): the part is framed on the way back
+        empty=not view.mesh and not window.model.root.children)
     yaw, pitch = camera if camera is not None else CAMERA[plane]
     # Edit Sketch on a shape of a main plane: THAT sketch is what the 2D
     # view shows (sketch_focus)
@@ -363,7 +366,13 @@ def _return_goal(view, saved):
     if saved.get("target") is not None and saved.get("distance"):
         view.target, view.distance = list(saved["target"]), \
             saved["distance"]
-    if not saved.get("target") or not _framed(view, verts):
+    # the first sketch of a document started from the EMPTY document's
+    # camera (160 units off): coming back to it left a 36-inch bird
+    # house small in the middle (2026-12-11, the user: "why the 3D view
+    # shows the part so far away sometimes") — that one is framed; a
+    # camera the user had on a part is kept, as asked before
+    if not saved.get("target") or saved.get("empty") or \
+            not _framed(view, verts):
         view.fit()
     goal["target"], goal["distance"] = list(view.target), view.distance
     view.yaw, view.pitch = start["yaw"], start["pitch"]

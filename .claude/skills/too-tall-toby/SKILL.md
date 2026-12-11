@@ -169,8 +169,8 @@ having a part, you should always think of mirroring".)
   fails is an app bug to note, not a reason to switch to MCP.
   **Play the clicks with the MCP tool `mouse_script`, not with
   computer-use screenshots**: it sends the same real clicks from inside
-  kCAD, a whole feature per call (default speed 3, about a quarter
-  second a click; a sketched, dimensioned, extruded boss in ~5 s).
+  kCAD, a whole feature per call (default speed 1 — the user's pace,
+  2026-12-11; never raise it unasked).
   Most of the time goes between calls, not in them: one call per WHOLE
   feature, `picture: false` on the calls in between, and look at the
   picture once the feature is done. Call it with no steps to read
@@ -182,6 +182,20 @@ having a part, you should always think of mirroring".)
   (`ok`, `changed`, notes such as "typed 88") and the picture after
   each call. Fall back to computer-use only for something mouse_script
   cannot reach (a native file dialog).
+  **Every size by Smart Dimension, never Properties** (2026-12-11, the
+  user, after the bird house: radii and a rectangle fixed by typing
+  into Properties "is not human"). Draw roughly, then con_dimension:
+  a circle's edge + placing click = Ø; an edge + placing click = its
+  length; a point and the origin (or another point) + placing click =
+  its position — dimension the POSITION too, a shape is fully defined
+  only then. The values go in `values` before the clicks. A polygon's
+  corners: dimension each side and angle (con_dimension on two lines =
+  angle) instead of typing points.
+  Bird house lessons: a click on a world point the part hides from the
+  current side is refused — add {do: 'view', name: 'Front'} first;
+  choosing Cut in the Extrude window sets Through All - Both, so choose
+  extent Blind before typing a depth; a new document's first sketch may
+  come back small — `fit` after the first feature.
 
 All three: same reading (1-3), same checks (5), same mass.
 

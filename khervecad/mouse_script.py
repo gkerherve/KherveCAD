@@ -67,7 +67,7 @@ from PyQt5.QtWidgets import (QAbstractButton, QAction, QApplication,
 
 #: the pace a script plays at unless told otherwise: 3 = quick but
 #: still followable (2026-12-11, the user chose it over 1)
-DEFAULT_SPEED = 3.0
+DEFAULT_SPEED = 1.0          # the user, 2026-12-11: a speed you can follow
 #: seconds, at speed 1
 GLIDE = 0.45
 PAUSE = 0.30
@@ -386,6 +386,19 @@ class Player:
                     return
         raise ScriptError(f"no tab called '{name}'")
 
+    def _why_greyed(self):
+        """The tool window's choices as they stand: a depth is greyed
+        because an end condition (Through All...) needs none."""
+        try:
+            panel = self.panel()
+        except ScriptError:
+            return ""
+        now = [f"{k} = '{w.currentText()}'"
+               for k, w in getattr(panel, "fields", {}).items()
+               if isinstance(w, QComboBox)]
+        return (" (the window has " + ", ".join(now) +
+                " — choose another first, e.g. extent Blind)") if now else ""
+
     def panel(self):
         from .tool_panel import ToolPanel
         found = [p for p in self.win.findChildren(ToolPanel)
@@ -481,6 +494,11 @@ class Player:
         if not v3.rect().contains(p):
             raise ScriptError(f"{list(spot)} is outside the 3D view: "
                               "a `fit` step first")
+        if step.get("world") is not None and \
+                self._hidden(v3, [float(c) for c in spot]):
+            raise ScriptError(
+                f"{list(spot)} is hidden behind the part from this side: "
+                "turn the view first ({do: 'view', name: 'Front'})")
         return widget, p
 
     def _pane_point(self, pane, spot, step):
@@ -507,6 +525,68 @@ class Player:
             raise ScriptError(f"{list(spot)} is outside the {pane.name} "
                               "view: a `fit` step with in first")
         return p
+
+    def settle(self, limit=3.0):
+        """Wait while the view still turns: a click on a plane turns the
+        3D view square on and only THEN opens the 2D sketch, and the
+        next clicks used to land in the turning view (a second's wait
+        had to be scripted by hand)."""
+        from PyQt5.QtCore import QElapsedTimer
+        clock = QElapsedTimer()
+        clock.start()
+        while clock.elapsed() < limit * 1000:
+            busy = False
+            for w in (self.win.view3d, getattr(self.win, "view2d", None)):
+                anim = getattr(w, "_kc_anim", None) if w is not None \
+                    else None
+                try:
+                    busy = busy or bool(anim is not None and anim.isActive())
+                except RuntimeError:       # finished and deleted
+                    pass
+            if not busy:
+                break
+            QTest.qWait(20)
+        for _ in range(3):                  # the 0 ms hand-overs after it
+            QApplication.processEvents()
+
+    def turn_view(self, name):
+        """The 3D view's orientation button (the cube on its bar), then
+        Front / Top / Right / Isometric... from its menu."""
+        from .viewbar3d import ORIENTATIONS
+        bar = getattr(self.win.view3d, "nav_bar", None)
+        key = next((k for k, n, _l in ORIENTATIONS
+                    if _plain(n) == _plain(name)), None)
+        if bar is None or key is None or key not in bar.actions:
+            raise ScriptError(f"no view called '{name}' (Isometric, "
+                              "Front, Back, Left, Right, Top, Bottom)")
+        button = bar.buttons.get("orientation")
+        if button is not None and button.isVisible():
+            self.glide(button, button.rect().center())
+        bar.actions[key].trigger()
+        self.settle()
+        self.wait(PAUSE)
+
+    def _hidden(self, v3, spot):
+        """Something of the part lies between the eye and *spot*: a
+        click there would land on that, not on the point (a click on the
+        front face from behind picked the right wall)."""
+        from . import analysis
+        tris = list(getattr(v3, "mesh", None) or [])
+        if not tris or len(tris) > 60000:
+            return False
+        eye, _r, _u, forward = v3._camera()
+        if v3.projection == "Orthographic":
+            far = 4.0 * max(v3.distance, 1.0)
+            origin = tuple(spot[i] - forward[i] * far for i in range(3))
+        else:
+            origin = eye
+        d = [spot[i] - origin[i] for i in range(3)]
+        dist = sum(c * c for c in d) ** 0.5
+        if dist < 1e-9:
+            return False
+        hits = analysis.surface_hits(origin, d, [("part", tris)], limit=1)
+        tol = max(1e-3, 1e-4 * dist)
+        return bool(hits) and hits[0]["distance"] < dist - tol
 
     def _plane_point(self, name):
         from . import plane_pick
@@ -543,6 +623,9 @@ class Player:
             self.click(widget, p, mods=mods,
                        button=Qt.RightButton if step.get("right")
                        else Qt.LeftButton, double=bool(step.get("double")))
+            self.settle()
+        elif do == "view":
+            self.turn_view(str(step.get("name") or "Isometric"))
         elif do == "drag":
             widget, a = self.point(step, "from")
             _w, b = self.point(step, "to")
@@ -649,7 +732,8 @@ class Player:
                               "choose or check")
         edit = field.lineEdit() if hasattr(field, "lineEdit") else field
         if not field.isEnabled():
-            raise ScriptError(f"'{step['field']}' is greyed out now")
+            raise ScriptError(f"'{step['field']}' is greyed out now"
+                              + self._why_greyed())
         self.click(edit)
         edit.selectAll()
         for ch in text:

@@ -1200,8 +1200,14 @@ class SketchScene(QGraphicsScene):
             return iso
         scope = iso if iso is not None else self.model.root
         name = self.plane.split()[0] + " sketch"
+        from .model import NODE_TYPES, SHAPE_2D
         for child in scope.children:
-            if child.type == "rotate" and child.name == name:
+            # only a sketch still being drawn: one whose shapes no feature
+            # has used yet (the bird house's roof polygon joined the
+            # peg's sketch, which already held its extrusion)
+            if child.type == "rotate" and child.name == name and all(
+                    NODE_TYPES.get(c.type, {}).get("category") == SHAPE_2D
+                    for c in child.children):
                 return child
         rot = self.model.add_node(
             "rotate", dict(x=turn[0], y=turn[1], z=turn[2]), parent=scope,

@@ -408,8 +408,11 @@ def node_outlines(node: CadNode, env=None):
         return [[(x, y), (x + w, y), (x + w, y + h), (x, y + h)]]
     if node.type == "circle":
         angle = p.get("angle", 360.0)
+        # p["segments"] carries the $fn override (rp): the true-circle
+        # mass refines extruded circles too — they stayed at their own
+        # count and a Ø3 pole came out 0.16 % light (2026-12-11)
         arc = [(p["x"] + ax, p["y"] + ay)
-               for ax, ay in node.arc_points(env)]
+               for ax, ay in node.arc_points(env, p.get("segments"))]
         if angle >= 360.0:
             return [arc[:-1]]                # closed ring, drop repeat
         return [[(p["x"], p["y"])] + arc]    # pie slice with centre

@@ -374,6 +374,13 @@ class McpToolExecutor:
     def _t_render_view(self, params) -> dict:
         win = self._w
         which = str(params.get("view", "3d")).lower()
+        named = {o.lower(): o for o in ORIENTATIONS}
+        if which in named:
+            # view: 'Front' is what a client writes for a camera; it was
+            # taken for a pane name and the user's own view came back
+            # whatever was asked (2026-12-11). The user's camera stays.
+            params = dict(params, orientations=[named[which]])
+            which = "3d"
         try:
             timeout = float(params.get("timeout", _DEFAULT_WAIT_S))
         except (TypeError, ValueError):

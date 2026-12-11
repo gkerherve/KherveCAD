@@ -791,15 +791,19 @@ class CadNode:
             return False
         return any(c.has_2d_content() for c in self.children)
 
-    def arc_points(self, env: dict = None):
-        """Arc vertices of a (possibly partial) circle, local coords."""
+    def arc_points(self, env: dict = None, segments=None):
+        """Arc vertices of a (possibly partial) circle, local coords.
+        *segments* overrides the circle's own count (the tessellator's
+        $fn override, so a circle inside an extrusion refines too)."""
         import math
         p = self.params
         radius = expr.resolve(p["radius"], env, 1.0)
         angle = min(max(expr.resolve(p.get("angle", 360.0), env, 360.0),
                         1.0), 360.0)
         start = expr.resolve(p.get("start_angle", 0.0), env, 0.0)
-        segments = max(int(expr.resolve(p["segments"], env, 64)), 3)
+        if segments is None:
+            segments = expr.resolve(p["segments"], env, 64)
+        segments = max(int(segments), 3)
         steps = max(int(segments * angle / 360.0), 2)
         return [(radius * math.cos(math.radians(start + angle * i / steps)),
                  radius * math.sin(math.radians(start + angle * i / steps)))
