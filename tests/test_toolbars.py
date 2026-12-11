@@ -118,7 +118,9 @@ def test_tool_guide_helps_on_hover_and_without_a_selection(app):
     char.hovered.emit(sym)
     assert g.mode == "hover" and "Symmetry" in g.body.text()
     g.menu_closed()
-    sym.trigger()
+    # a tool run with nothing selected now asks for a click on the part
+    # (op_pick); the card is still there for the others
+    g.need_selection("symmetry")
     assert g.mode == "need" and not g.apply_btn.isEnabled()
     node = w.model.add_node("cube", {})
     w.model.structure_changed.emit()
