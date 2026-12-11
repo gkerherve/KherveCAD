@@ -277,9 +277,30 @@ def ensure_ccw(points):
     return points if polygon_area(points) >= 0 else points[::-1]
 
 
+# Outlines already triangulated: ear clipping is quadratic, ~0.5 s for
+# a 2000-point cap, and the same outline comes back for every
+# tessellation (selection highlight, sketch section, each copy of a
+# pattern) — a typed value on the wire thimble took 8 s, 20 of them a cap.
+_TRIANGULATED = {}
+_TRIANGULATED_MAX = 256
+_TRIANGULATE_CACHE_FROM = 64      # points; small outlines are quick anyway
+
+
 def triangulate(points):
     """Ear-clipping triangulation of a simple polygon (2D)."""
     pts = ensure_ccw([tuple(p) for p in points])
+    if len(pts) < _TRIANGULATE_CACHE_FROM:
+        return _ear_clip(pts)
+    key = tuple(pts)
+    done = _TRIANGULATED.get(key)
+    if done is None:
+        if len(_TRIANGULATED) >= _TRIANGULATED_MAX:
+            _TRIANGULATED.pop(next(iter(_TRIANGULATED)))
+        done = _TRIANGULATED[key] = tuple(_ear_clip(pts))
+    return list(done)
+
+
+def _ear_clip(pts):
     if len(pts) < 3:
         return []
     indices = list(range(len(pts)))
