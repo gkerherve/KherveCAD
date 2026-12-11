@@ -175,3 +175,29 @@ def test_a_properties_table_takes_its_plus_and_minus(setup):
         {"do": "prop", "field": "points", "remove": True, "row": 4}]})
     assert out.get("completed"), out
     assert len(node.params["points"]) == 4
+
+
+def test_the_four_views_by_script(setup):
+    """views / wheel / drag / fit in a flat pane, and the browser's icon
+    tabs by name (2026-12-11: a script could reach neither)."""
+    win, ex = setup
+    ex.execute("apply_code", {"code": "cube([60, 40, 20]);",
+                              "mode": "replace"})
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "tab", "name": "Main"},
+        {"do": "views", "four": True},
+        {"do": "wheel", "in": "top", "world": [30, 20, 20], "notches": 2},
+        {"do": "drag", "in": "front", "from": [30, 0, 10],
+         "to": [10, 0, 10]},
+    ]})
+    assert out.get("completed"), out
+    top, front = win._quad_host.panes[0], win._quad_host.panes[1]
+    assert top.held is not None and front.held is not None
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "fit", "in": "top"}, {"do": "fit", "in": "front"}]})
+    assert out.get("completed"), out
+    assert top.held is None and front.held is None
+    names = [t["tabs"] for t in out["screen"]["tabs"]]
+    assert any("Part" in n and "Main" in n for n in names), names
+    ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "views", "four": False}]})

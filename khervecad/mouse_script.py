@@ -41,6 +41,11 @@ A step is ``{"do": ..., ...}``:
 - answer   {button}                    how to answer the next question
 - frame    {rect: [x, y, w, h]}        show that part of the 2D sketch
 - fit                                  Zoom to fit, in the 3D view
+           {in: "top"}                 a flat view's Fit (rescale) button
+- views    {four: true}                the four views on (false: off)
+- wheel    {in, world | px, notches}   zoom there (+ in, − out)
+click / drag / wheel also take in: "top", "front" or "right" (the four
+views' flat panes) with world points seen from that pane's camera.
 - wait     {seconds}
 
 ``describe`` says what is on screen now — tabs, buttons, tool windows,
@@ -314,8 +319,9 @@ class Player:
         for bar in self.win.findChildren(QTabBar):
             if not bar.isVisible():
                 continue
+            names = _tab_names(self.win, bar)
             for i in range(bar.count()):
-                if _plain(bar.tabText(i)) == want \
+                if _plain(names[i]) == want \
                         or _plain(bar.tabToolTip(i)) == want:
                     self.click(bar, bar.tabRect(i).center())
                     return
@@ -340,8 +346,25 @@ class Player:
         raise ScriptError(f"the tool window has no field '{key}' "
                           f"(it has {sorted(panel.fields)})")
 
+    def pane(self, where):
+        """The four views' Top / Front / Right pane named *where*, else
+        None (2026-12-11: the flat views had no way in)."""
+        where = str(where or "").lower()
+        host = getattr(self.win, "_quad_host", None)
+        for pane in getattr(host, "panes", []) if host else []:
+            if pane.name.lower() == where:
+                if not pane.isVisible():
+                    raise ScriptError(
+                        f"the {pane.name} view is not on screen: turn the "
+                        "four views on first (step views, four: true)")
+                return pane
+        return None
+
     def view(self, where):
         where = str(where or "3d").lower()
+        pane = self.pane(where)
+        if pane is not None:
+            return pane
         if where in ("3d", "model"):
             return self.win.view3d
         if where in ("sketch", "2d"):
@@ -352,7 +375,8 @@ class Player:
                     "in the 3D view — click with in: '3d' and world "
                     "points")
             return view.viewport()
-        raise ScriptError("in must be '3d' or 'sketch'")
+        raise ScriptError("in must be '3d', 'sketch', 'top', 'front' "
+                          "or 'right'")
 
     def point(self, step, key=None):
         """(widget, QPoint) of a click / drag end."""
@@ -365,6 +389,9 @@ class Player:
                 raise ScriptError("a sketch click needs at: [x, y]")
             return widget, self.win.view2d.mapFromScene(
                 QPointF(float(xy[0]), float(xy[1])))
+        pane = self.pane(where)
+        if pane is not None:
+            return widget, self._pane_point(pane, spot, step)
         v3 = self.win.view3d
         if not v3.isVisible():
             raise ScriptError("the 3D view is not on screen (a 2D sketch "
@@ -386,6 +413,31 @@ class Player:
             raise ScriptError(f"{list(spot)} is outside the 3D view: "
                               "a `fit` step first")
         return widget, p
+
+    def _pane_point(self, pane, spot, step):
+        """A pane pixel from px: [x, y] or world: [x, y, z] seen from
+        that pane's own camera (its zoom and pan too)."""
+        from . import quadview
+        if spot is None:
+            spot = step.get("world") or step.get("px")
+            if step.get("px") is not None and step.get("world") is None:
+                return QPoint(int(spot[0]), int(spot[1]))
+        if spot is None:
+            return QPoint(pane.width() // 2, pane.height() // 2)
+        if len(spot) == 2:
+            return QPoint(int(spot[0]), int(spot[1]))
+        if pane.camera is None:
+            pane.refresh()
+        if pane.camera is None:
+            raise ScriptError(f"the {pane.name} view shows nothing yet")
+        with quadview._Borrow(pane, quiet=True) as b:
+            q = b.project(tuple(float(c) for c in spot))
+            p = b.back(q)
+        p = QPoint(int(round(p.x())), int(round(p.y())))
+        if not pane.rect().contains(p):
+            raise ScriptError(f"{list(spot)} is outside the {pane.name} "
+                              "view: a `fit` step with in first")
+        return p
 
     def _plane_point(self, name):
         from . import plane_pick
@@ -477,6 +529,23 @@ class Player:
         elif do == "frame":
             x, y, w, h = (float(c) for c in step["rect"])
             self.win.view2d.frame_rect(QRectF(x, y, w, h))
+            self.wait(PAUSE)
+        elif do == "views":
+            from . import quadview
+            quadview.set_on(self.win, bool(step.get("four", True)))
+            self.wait(0.6)
+        elif do == "wheel":
+            widget, p = self.point(step)
+            self.glide(widget, p)
+            from PyQt5.QtGui import QWheelEvent
+            notches = float(step.get("notches", 1))
+            QApplication.sendEvent(widget, QWheelEvent(
+                QPointF(p), QPointF(widget.mapToGlobal(p)), QPoint(0, 0),
+                QPoint(0, int(120 * notches)), Qt.NoButton, mods,
+                Qt.NoScrollPhase, False))
+            self.wait(PAUSE)
+        elif do == "fit" and self.pane(step.get("in")) is not None:
+            self.click(self.pane(step.get("in")).fit_button)
             self.wait(PAUSE)
         elif do == "fit":
             bar = getattr(self.win.view3d, "nav_bar", None)
@@ -705,6 +774,19 @@ def _signature(win):
             bool((getattr(win, "_plane_pick", None) or {}).get("polys")))
 
 
+def _tab_names(win, bar):
+    """The names of *bar*'s tabs. The browser's are icons in the
+    SolidWorks and Fusion looks, their tooltips long sentences: the
+    names they had are kept on the window (`_tab_texts`)."""
+    names = [bar.tabText(i).replace("&", "") for i in range(bar.count())]
+    builder = getattr(win, "builder", None)
+    saved = getattr(win, "_tab_texts", None)
+    if builder is not None and saved and bar is builder.tabBar():
+        names = [n or (saved[i][0].replace("&", "") if i < len(saved)
+                       else "") for i, n in enumerate(names)]
+    return names
+
+
 def describe(win):
     """What is on screen: what a script can press, click and type."""
     from . import sketch_mode
@@ -712,10 +794,10 @@ def describe(win):
     tabs = []
     for bar in win.findChildren(QTabBar):
         if bar.isVisible() and bar.count():
-            tabs.append({"tabs": [bar.tabText(i).replace("&", "")
-                                  for i in range(bar.count())],
-                         "current": bar.tabText(bar.currentIndex())
-                         .replace("&", "")})
+            names = _tab_names(win, bar)
+            tabs.append({"tabs": names,
+                         "current": names[bar.currentIndex()]
+                         if 0 <= bar.currentIndex() < len(names) else ""})
     buttons, seen = [], set()
     for b in win.findChildren(QToolButton):
         act = b.defaultAction()
