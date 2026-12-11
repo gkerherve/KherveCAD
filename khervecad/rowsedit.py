@@ -40,7 +40,44 @@ def fit_table_height(table, cap, row_h):
     rows += (shown - min(n, shown)) * row_h          # the empty slot
     header = max(table.horizontalHeader().height(),
                  table.horizontalHeader().sizeHint().height())
+    # columns wider than the panel: the sideways scroll bar takes room
+    # of its own, or it covers the only row (2026-12-11, a fillet's
+    # Edges / Faces tables read as a header and a scroll bar)
+    bar = table.horizontalScrollBar()
+    if table.horizontalHeader().length() > table.viewport().width() + 1:
+        rows += max(bar.sizeHint().height(), bar.height() if
+                    bar.isVisible() else 0)
     table.setFixedHeight(header + rows + 2 * table.frameWidth() + 2)
+    if not hasattr(table, "_kc_refit"):
+        table._kc_refit = _Refit(table, cap, row_h)
+        table.viewport().installEventFilter(table._kc_refit)
+    else:
+        table._kc_refit.args = (cap, row_h)
+
+
+try:
+    from PyQt5.QtCore import QEvent, QObject
+
+    class _Refit(QObject):
+        """Fit the height again when the table is resized: whether the
+        sideways scroll bar shows depends on the width it gets."""
+
+        def __init__(self, table, cap, row_h):
+            super().__init__(table)
+            self.table, self.args, self.busy = table, (cap, row_h), False
+
+        def eventFilter(self, obj, event):
+            if event.type() == QEvent.Resize and not self.busy:
+                self.busy = True
+                try:
+                    fit_table_height(self.table, *self.args)
+                except Exception:
+                    pass
+                finally:
+                    self.busy = False
+            return False
+except ImportError:                                  # pragma: no cover
+    pass
 
 
 #: row lists that may be empty (nothing = the feature is off): the last

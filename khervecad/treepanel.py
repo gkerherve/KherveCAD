@@ -2166,7 +2166,11 @@ class BuilderPanel(QTabWidget):
         # Text-only, tightly padded tabs: with an icon each and the
         # theme's roomy padding the five needed ~520 px, wider than the
         # left column, so Code fell off the end behind a scroll arrow.
-        self.setStyleSheet("QTabBar::tab { padding: 4px 9px; }")
+        # tabs from the LEFT edge: macOS centres a tab bar, which put the
+        # first tab in the middle and the last behind the ⋯ button
+        # (2026-12-11, the user)
+        self.setStyleSheet("QTabWidget::tab-bar { alignment: left; } "
+                           "QTabBar::tab { padding: 4px 9px; }")
         from .worktree_tab import WorkTreeTab
         self.worktree = WorkTreeTab(model)
         for page, label, tip in (

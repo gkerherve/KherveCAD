@@ -285,6 +285,11 @@ def style_panel(win, style):
         else:
             panel.setTabIcon(i, icon)
             panel.setTabText(i, text)
+    # icon tabs need little padding: at the text tabs' 9 px a side four
+    # icons did not fit the 250 px column beside the ⋯ button
+    pad = "3px 5px" if style in ("SolidWorks", "Fusion") else "4px 9px"
+    panel.setStyleSheet("QTabWidget::tab-bar { alignment: left; } "
+                        "QTabBar::tab { padding: %s; }" % pad)
     if style in ("SolidWorks", "Fusion"):
         from PyQt5.QtCore import QSize
         panel.setIconSize(QSize(22, 22))
