@@ -17,6 +17,7 @@ the Free Software Foundation, either version 3 of the License, or
 
 import math
 import threading
+import time
 
 from PyQt5.QtCore import (QEvent, QPointF, QRectF, QSettings, Qt, QTimer,
                           pyqtSignal)
@@ -1369,9 +1370,21 @@ class View3D(QWidget):
         uz = rx * fy - ry * fx
         return (rx, ry, rz), (ux, uy, uz), (fx, fy, fz)
 
+    # How long the field of view read from the settings is trusted.
+    # _project asks for it at every vertex: a paint with the Boss window's
+    # numbered faces opened QSettings 26 000 times, seconds a click live.
+    FOCAL_TRUST_S = 0.5
+
     def _focal(self):
         from . import options_more
-        return options_more.focal_factor() * min(self.width(), self.height())
+        now = time.monotonic()
+        kept = getattr(self, "_focal_kept", None)
+        if (kept is None or kept[0] != options_more.GENERATION
+                or now - kept[1] > self.FOCAL_TRUST_S):
+            kept = (options_more.GENERATION, now,
+                    options_more.focal_factor())
+            self._focal_kept = kept
+        return kept[2] * min(self.width(), self.height())
 
     def _camera(self):
         right, up, forward = self._orientation()

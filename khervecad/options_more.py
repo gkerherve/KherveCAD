@@ -104,8 +104,15 @@ def get(key):
     return str(value)
 
 
+# Bumped by every put, so a value a view keeps (View3D._focal reads the
+# field of view tens of thousands of times a paint) is read again.
+GENERATION = 0
+
+
 def put(key, value):
+    global GENERATION
     QSettings(*_SETTINGS).setValue("options/" + key, value)
+    GENERATION += 1
 
 
 # ── what the views ask ─────────────────────────────────────────────
