@@ -712,6 +712,11 @@ class Player:
     def _key(self, step, mods):
         name = str(step.get("key") or "")
         key = _KEYS.get(name.lower())
+        if key is None and len(name) == 1 and name.isalnum() and \
+                name.isascii():
+            # a letter or digit as a key code, so Ctrl+Z reaches the
+            # window's shortcut like Delete does (it went in as text)
+            key = ord(name.upper())        # Qt.Key_A.. / Key_0.. = ASCII
         where = str(step.get("in") or "").lower()
         if where in ("3d", "sketch", "2d"):
             widget = self.view(where)

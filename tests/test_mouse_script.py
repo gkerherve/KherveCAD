@@ -201,3 +201,20 @@ def test_the_four_views_by_script(setup):
     assert any("Part" in n and "Main" in n for n in names), names
     ex.execute("mouse_script", {"speed": 0, "steps": [
         {"do": "views", "four": False}]})
+
+
+def test_ctrl_z_from_behind_undoes(setup):
+    """key z + ctrl from a script while kCAD is not the front window:
+    the letter went in as text and no shortcut fired (2026-12-11)."""
+    win, ex = setup
+    win.isActiveWindow = lambda: False
+    ex.execute("apply_code", {"code": "cube(10);", "mode": "replace"})
+    QTest.qWait(50)
+    win.model.add_node("sphere", dict(radius=3))
+    QTest.qWait(50)
+    assert win.model.undo_stack.canUndo()
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "key", "key": "z", "ctrl": True}]})
+    assert out.get("completed"), out
+    assert "ran" in " ".join(out["steps"][-1].get("notes", [])), out
+    assert not any(n.type == "sphere" for n in win.model.root.walk())
