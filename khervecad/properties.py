@@ -157,6 +157,7 @@ class PointsEditor(QWidget):
         down = small_button("mdi.arrow-down", language.tr(
             "Move the point one place later — it lands midway "
             "between its new neighbours"), lambda: self._move_row(1))
+        self.add_button, self.remove_button = add, remove  # mouse_script
         buttons.addWidget(add)
         buttons.addWidget(remove)
         buttons.addWidget(up)

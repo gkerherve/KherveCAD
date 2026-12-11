@@ -32,6 +32,10 @@ A step is ``{"do": ..., ...}``:
 - check    {field, on}                 a tick box of the tool window
 - box      {name}                      a selection box of the tool window
 - ok / cancel                          the open tool window's button
+- prop     {field, text}               a Properties field of the selection
+           {field, row, col, text}     a cell of its table
+           {field, add: true}          the table's + (a fillet: pick more)
+           {field, remove: true, row}  the table's − on that row
 - tree     {node_id | name}            a row of the tree
 - key      {key}                       Escape, Enter, Delete, a letter…
 - answer   {button}                    how to answer the next question
@@ -532,6 +536,24 @@ class Player:
                 f"it has: {', '.join(sorted(editors)) or 'nothing'}")
         text = str(step.get("text", ""))
         table = getattr(editor, "table", None)
+        for verb in ("add", "remove"):
+            if table is not None and step.get(verb):
+                # the table's + / − (a fillet's + picks more edges on the
+                # model), clicked like any button; a row to remove is
+                # selected first
+                button = getattr(editor, verb + "_button", None)
+                if button is None:
+                    raise ScriptError(f"'{key}' has no {verb} button")
+                if verb == "remove":
+                    item = table.item(int(step.get("row", 0)), 0)
+                    if item is None:
+                        raise ScriptError(f"'{key}' has no row "
+                                          f"{step.get('row', 0)}")
+                    table.setCurrentItem(item)
+                panel.ensureWidgetVisible(button)
+                self.click(button, button.rect().center())
+                self.wait(PAUSE)
+                return
         if table is not None:
             row, col = int(step.get("row", 0)), int(step.get("col", 0))
             item = table.item(row, col)

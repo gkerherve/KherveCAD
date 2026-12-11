@@ -142,6 +142,9 @@ class RowsEditor(QWidget):
                            "(a copy of it)", self._add_row)
         remove = small_button("mdi.minus", "Remove the selected row",
                               self._remove_row)
+        # (named, so a mouse script can press them: mouse_script `prop`
+        # with add / remove)
+        self.add_button, self.remove_button = add, remove
         buttons.addWidget(add)
         buttons.addWidget(remove)
         buttons.addStretch()

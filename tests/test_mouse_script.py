@@ -157,3 +157,21 @@ def test_a_cavity_shell_is_turned_outward():
         tri_verts=np.array(np.asarray(mesh.tri_verts)[:, ::-1],
                            dtype=np.uint64, order="C")))
     assert csg._outward(hole).volume() == pytest.approx(8.0)
+
+
+def test_a_properties_table_takes_its_plus_and_minus(setup):
+    """prop {field, add / remove} presses the table's + / − (a fillet's +
+    picks more edges on the model)."""
+    win, ex = setup
+    node = win.model.add_node("polygon", dict(
+        points=[[0, 0], [20, 0], [20, 10], [0, 10]]))
+    QApplication.processEvents()
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "tree", "node_id": node.id},
+        {"do": "prop", "field": "points", "add": True}]})
+    assert out.get("completed"), out
+    assert len(node.params["points"]) == 5
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "prop", "field": "points", "remove": True, "row": 4}]})
+    assert out.get("completed"), out
+    assert len(node.params["points"]) == 4
