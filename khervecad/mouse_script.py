@@ -593,6 +593,18 @@ class Player:
         QTest.keyClicks(edit, text)
         QTest.keyClick(edit, Qt.Key_Return)
         self.wait(PAUSE)
+        if hasattr(editor, "maximum") and hasattr(editor, "value"):
+            # a spin box refuses the keys past its range: 1024 typed into
+            # a 3..512 box stayed "102" without a word (2026-12-11)
+            try:
+                wanted = float(text)
+            except ValueError:
+                return
+            got = editor.value()
+            if abs(got - wanted) > 1e-9:
+                raise ScriptError(
+                    f"'{key}' took {got:g}, not {text}: the field allows "
+                    f"{editor.minimum():g} to {editor.maximum():g}")
 
     def _tree(self, step):
         tree = self.win.builder.active_tree()

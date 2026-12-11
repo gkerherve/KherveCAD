@@ -162,3 +162,21 @@ def test_tied_regions_go_to_the_newest_feature_first():
                                               for i in (0, 1, 2)])
     keys = [k for k, _t in feature_pick._groups(win)]
     assert [k[1] for k in keys] == [2, 0, 1]
+
+
+def test_a_circle_takes_1024_segments_and_a_refused_value_is_said(setup):
+    """1024 typed into a circle's segments became 102 (the box stopped at
+    512) and the script said nothing."""
+    win, ex = setup
+    ex.execute("apply_code", {"code": "circle(r = 10); sphere(r = 5);",
+                              "mode": "replace"})
+    circle = next(n for n in win.model.root.walk() if n.type == "circle")
+    sphere = next(n for n in win.model.root.walk() if n.type == "sphere")
+    _run(ex, [{"do": "tree", "name": circle.name},
+              {"do": "prop", "field": "segments", "text": "1024"}])
+    assert int(circle.params["segments"]) == 1024
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "tree", "name": sphere.name},
+        {"do": "prop", "field": "segments", "text": "600"}]})
+    assert not out.get("completed")
+    assert "allows" in out["steps"][-1]["error"]

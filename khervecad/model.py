@@ -96,7 +96,7 @@ NODE_TYPES = {
                 ("radius", "Radius", "float", 0.01, 1e6),
                 ("angle", "Angle (90=quarter)", "float", 1.0, 360.0),
                 ("start_angle", "Start angle", "float", -360.0, 360.0),
-                ("segments", "Segments ($fn)", "int", 3, 512)]),
+                ("segments", "Segments ($fn)", "int", 3, 2048)]),
     "polygon": dict(
         label="Polygon", category=SHAPE_2D, icon="mdi.vector-polygon",
         params=dict(x=0.0, y=0.0,
@@ -162,7 +162,7 @@ NODE_TYPES = {
                 ("height", "Height", "float", 0.01, 1e6),
                 ("radius_bottom", "Radius bottom", "float", 0.0, 1e6),
                 ("radius_top", "Radius top", "float", 0.0, 1e6),
-                ("segments", "Segments ($fn)", "int", 3, 512),
+                ("segments", "Segments ($fn)", "int", 3, 2048),
                 ("center", "Center", "bool", None, None)]),
     # ----- operations (wrap children) --------------------------------
     "linear_extrude": dict(
@@ -196,7 +196,7 @@ NODE_TYPES = {
         icon="mdi.rotate-3d-variant",
         params=dict(angle=360.0, segments=96),
         schema=[("angle", "Angle (deg)", "float", 0.01, 360.0),
-                ("segments", "Segments ($fn)", "int", 3, 512)]),
+                ("segments", "Segments ($fn)", "int", 3, 2048)]),
     "translate": dict(
         label="Translate", category=OPERATION, icon="mdi.cursor-move",
         params=dict(x=0.0, y=0.0, z=0.0),
