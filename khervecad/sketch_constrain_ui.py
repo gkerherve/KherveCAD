@@ -1152,6 +1152,14 @@ def _rehome(scene, pick, container):
     return made
 
 
+def _slot_end(pick):
+    """Is *pick* a slot's (a wide line's) round end? Its dimension is a
+    RADIUS (SolidWorks' slot R) — the prompt said diameter and the
+    stool's grooves came out 30 wide."""
+    node, name, _kind = pick
+    return node.type == "line" and str(name) in ("a1", "a2")
+
+
 def _editable(pick):
     """Is the pick in a sketch still being drawn (not one an extrude has
     taken into its Regions)?"""
@@ -1323,7 +1331,8 @@ def dimension_press(scene, event):
                 "empty for this one's length." if hit[2] == "line" else
                 "Dimension: click another circle, a point or a line for "
                 "the distance from the centre — or anywhere empty (or "
-                "the circle again) for its diameter."
+                "the circle again) for its %s." % (
+                    "radius" if _slot_end(hit) else "diameter")
                 if hit[2] == "circle" else
                 "Dimension: click the second point or a line.")
             scene.update()

@@ -67,3 +67,12 @@ def test_a_face_sketch_cut_opens_its_window():
     finally:
         win._dirty = False
         win.close()
+
+
+def test_a_slot_end_says_radius():
+    from khervecad import sketch_constrain_ui as ui
+    m = DocumentModel()
+    slot = m.add_node("line", dict(x1=0, y1=0, x2=20, y2=0, width=15))
+    circle = m.add_node("circle", dict(radius=5))
+    assert ui._slot_end((slot, "a2", "circle"))
+    assert not ui._slot_end((circle, "o", "circle"))
