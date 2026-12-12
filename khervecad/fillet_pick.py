@@ -195,6 +195,28 @@ def start(window, node) -> bool:
         model.set_param(node, "edges", edges + pending["edges"])
         pending["edges"], pending["faces"] = [], []
 
+    drawn = []                             # (row, lines) still picked
+
+    def redraw():
+        rows = pending["edges"] + pending["faces"]
+        pending["lines"] = [ln for r, lines in drawn
+                            if any(r is x for x in rows) for ln in lines]
+
+    def take_out(key, match, what):
+        """A second click on a picked edge / face takes it back out
+        (SolidWorks) — there was no way to undo a wrong click but
+        Cancel."""
+        before = len(pending[key])
+        pending[key] = [r for r in pending[key] if not match(r)]
+        if len(pending[key]) == before:
+            rows = [list(r) for r in (node.params.get(key) or [])]
+            keep = [r for r in rows if not match(r)]
+            if len(keep) < len(rows):
+                model.set_param(node, key, keep)
+        redraw()
+        window.statusBar().showMessage(
+            f"That {what} is taken out of the fillet.", 3000)
+
     def on_pick(desc, _key):
         if desc is None:                     # finished / cancelled
             commit()
@@ -217,11 +239,15 @@ def start(window, node) -> bool:
                                for i in range(3))) < 1e-3
                        for f in faces)       # same plane, same way
             if same:
-                window.statusBar().showMessage(
-                    "That face is already in the fillet.", 3000)
+                take_out("faces", lambda f: all(
+                    abs(float(a) - float(b)) < 1e-3
+                    for a, b in zip(row[3:], f[3:])) and abs(sum(
+                        (float(row[i]) - float(f[i])) * float(row[3 + i])
+                        for i in range(3))) < 1e-3, "face")
             else:
                 pending["faces"].append(row)
-                pending["lines"] += _boundary(desc.get("tris") or ())
+                drawn.append((row, _boundary(desc.get("tris") or ())))
+                redraw()
             arm()
             return
         seeds = seeds_from_pick(desc, world, local)
@@ -232,11 +258,13 @@ def start(window, node) -> bool:
             for h in have)]
         if new:
             pending["edges"] += new
-            if desc.get("seg"):
-                pending["lines"] += run_of(desc["seg"])
+            lines = run_of(desc["seg"]) if desc.get("seg") else []
+            drawn.extend((r, lines) for r in new)
+            redraw()
         else:
-            window.statusBar().showMessage(
-                "That edge is already in the fillet.", 3000)
+            take_out("edges", lambda h: any(
+                all(abs(float(a) - float(b)) < 1e-3 for a, b in zip(s, h))
+                for s in seeds), "edge")
         arm()
 
     def arm():

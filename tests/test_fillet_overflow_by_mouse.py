@@ -58,3 +58,33 @@ def test_a_picked_fillet_stays_on_the_part_by_mouse(win):
     assert max(xs) == pytest.approx(40, abs=0.05)
     rows = mesh._tess(fil, {}, None, set(), False)
     assert csg.to_manifold(rows, {}) is not None
+
+
+def test_a_second_click_takes_a_picked_edge_out(win):
+    """Wheel 25-WC-31 by mouse (2026-12-12): a wrong edge clicked into a
+    chamfer could not be taken back ("That edge is already in the
+    fillet") — a second click now takes it out, as in SolidWorks."""
+    from khervecad.mcp_tools import McpToolExecutor
+    McpToolExecutor(win).execute("apply_code", {"code": CODE})
+    QTest.qWait(100)
+    win.builder.active_tree().select_nodes([])
+    act = next(a for a in win.findChildren(QAction)
+               if a.data() == "fillet" and a.isEnabled())
+    try:
+        QTest.mouseClick(_button_for(win, act), Qt.LeftButton)
+    except StopIteration:
+        act.trigger()
+    v3 = win.view3d
+    assert _wait(lambda: v3._pick_cb is not None), "Fillet asks no click"
+    QTest.mouseClick(v3.nav_bar.buttons["fit"], Qt.LeftButton)
+    QTest.qWait(100)
+    q = v3._project(*v3._camera(), (30.0, 10.0, 10.0))
+    p = QPoint(int(round(q[0])), int(round(q[1])))
+    for _ in range(2):                    # in, then out again
+        _move(v3, p)
+        QTest.mouseClick(v3, Qt.LeftButton, Qt.NoModifier, p)
+        QTest.qWait(100)
+    assert "taken out" in win.statusBar().currentMessage()
+    v3.cancel_pick()
+    fil = next(n for n in win.model.root.walk() if n.type == "fillet")
+    assert not fil.params.get("edges"), fil.params.get("edges")
