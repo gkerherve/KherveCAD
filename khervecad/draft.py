@@ -205,11 +205,36 @@ def _compute(node, env):
     return draft_tris(tris, angle, neutral, picks)
 
 
+def folds(before, after):
+    """How many triangles turned round between *before* and *after* (the
+    surface folded over itself: a drafted face grew past the points of
+    its neighbour, which only move, never go — the Round Spacer's teeth
+    swallowing the hole's wall points, 2026-12-12)."""
+    n = 0
+    for t0, t1 in zip(before, after):
+        a, b = _normal(t0), _normal(t1)
+        if a is not None and b is not None and \
+                sum(a[k] * b[k] for k in range(3)) < -0.5:
+            n += 1
+    return n
+
+
 def _check(node, env):
     a = bakedkit.num(node, env, "angle", 3.0)
     if not -MAX_ANGLE <= a <= MAX_ANGLE:
         return "Draft: the angle must be between -%g and %g°" % (
             MAX_ANGLE, MAX_ANGLE)
+    try:
+        before = [t[:3] for t in bakedkit.source_tris(node, env)]
+        after = KIT.triangles(node, env)[0]          # cached by content
+    except Exception:
+        return None
+    n = folds(before, after)
+    if n:
+        return ("Draft: the part folds over itself in %d place(s) — a "
+                "drafted face grows past its neighbour's points. Draft "
+                "the profile in the Extrude window (Draft) instead: it "
+                "builds every face exactly." % n)
     return None
 
 

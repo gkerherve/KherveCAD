@@ -264,6 +264,9 @@ def preamble(root) -> list:
             (cut_lead(n) and not n.params.get("reverse")))
            for n in root.walk()):
         lines.extend(HELPERS["extrude_two"].split("\n"))
+    from . import extrude_draft
+    if extrude_draft.used(root):
+        lines.extend(extrude_draft.HELPER.split("\n"))
     if any(n.type == "color" and
            str(n.params.get("material") or "Default") != "Default"
            for n in root.walk()):
@@ -503,6 +506,8 @@ BUILDERS = {
     "kcad_extrude_reverse": _b_extrude_reverse,
     "kcad_extrude_two": _b_extrude_two,
 }
+from . import extrude_draft as _extrude_draft  # noqa: E402
+BUILDERS["kcad_drafted_extrude"] = _extrude_draft.build
 BUILDERS.update(bake.BUILDERS)
 BUILDERS.update(pattern.BUILDERS)
 BUILDERS.update(sheetmetal.BUILDERS)

@@ -704,6 +704,11 @@ def set_draft(model, ext, angle):
         model.set_param(ext, "scale", 1.0)
         return
     ext.params["draft"] = angle
+    from . import extrude_draft
+    if extrude_draft.exact(ext):
+        # every side leans by the angle itself (extrude_draft): no scale
+        model.set_param(ext, "scale", 1.0)
+        return
     s = draft_scale(ext, angle)
     if s is not None:
         model.set_param(ext, "scale", round(s, 9))
@@ -712,6 +717,9 @@ def set_draft(model, ext, angle):
 def follow_draft(model, ext):
     """The height changed: the drafted top follows it."""
     angle = _num(ext.params.get("draft"), 0)
+    from . import extrude_draft
+    if angle and extrude_draft.exact(ext):
+        return
     if angle:
         s = draft_scale(ext, angle)
         if s is not None and abs(_num(ext.params.get("scale"), 1) - s) > 1e-9:

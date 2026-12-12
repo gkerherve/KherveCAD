@@ -1135,6 +1135,13 @@ class CadNode:
                     f"$fn={fmt(_fn(p))}, "
                     f"center={fmt(p['center'])})")
         if t == "linear_extrude":
+            if p.get("draft") and not p.get("twist"):
+                # a true per-face draft (extrude_draft) when the sketch
+                # is made of convex shapes; else the uniform scale below
+                from . import extrude_draft
+                drafted = extrude_draft.statement(self, fmt)
+                if drafted:
+                    return drafted
             args = [f"height={fmt(p['height'])}"]
             if p["twist"]:
                 args.append(f"twist={fmt(p['twist'])}")

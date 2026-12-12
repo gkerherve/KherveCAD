@@ -1159,6 +1159,14 @@ def flat_mesh(node: CadNode, env=None):
             (a[0], a[1], 0.0), (b[0], b[1], 0.0), (c[0], c[1], 0.0))
             for a, b, c in triangulate(outline))
     return mesh
+    angle = node.params.get("draft")
+    if angle and not twist:
+        # a TRUE per-face draft (extrude_draft): each side leans by the
+        # angle, islands lean out — the uniform scale only fits a circle
+        from . import extrude_draft
+        tris = extrude_draft.drafted_tris(node, angle, z0, z0 + height, env)
+        if tris is not None:
+            return tris
 
 
 # ------------------------------------------------- per-Object mesh cache
