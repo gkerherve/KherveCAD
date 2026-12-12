@@ -204,6 +204,9 @@ class _NoActivate(QObject):
         return False
 
 
+#: a point this close (mm) to a sketch click is the one clicked
+NEAR_SAME_MM = 0.05
+
 class Player:
     def __init__(self, win, speed=1.0, show_pointer=True):
         self.win = win
@@ -531,8 +534,10 @@ class Player:
             return
         near = min((((p.x() - x) ** 2 + (p.y() - y) ** 2) ** 0.5
                     for p in pts), default=None)
-        if near is None or near < 1e-3:
-            return                      # the point itself: snap is wanted
+        if near is None or near < NEAR_SAME_MM:
+            # the point itself (typed to a few decimals): snap is wanted.
+            # 1e-3 zoomed x1438 onto a slot end typed 0.005 mm off
+            return
         ppm = view.px_per_mm()
         need = 2.5 * FEATURE_SNAP_PX / near      # px a mm to clear it
         if ppm >= need:

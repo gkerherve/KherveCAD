@@ -354,3 +354,29 @@ def test_revolved_boss_takes_the_plane_selected_in_the_tree(setup,
     assert any(n.startswith("Sketch on Front") for n in names), (
         names, out["steps"], win.statusBar().currentMessage(),
         getattr(win, "_tree_planes", None))
+
+
+def test_a_click_a_hair_off_a_point_does_not_zoom(setup):
+    # a slot end typed 0.005 mm off (55.5 for 55.5045): the guard took it
+    # for ANOTHER point and zoomed x1438 onto it, losing the next clicks
+    win, ex = setup
+    steps = [
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"},
+        {"do": "frame", "rect": [-100, -60, 200, 120]},
+        {"do": "press", "button": "line"},
+        {"do": "click", "in": "sketch", "at": [0, 10]},
+        {"do": "click", "in": "sketch", "at": [50.004, 10]},
+        {"do": "key", "key": "Escape", "in": "sketch"},
+    ]
+    out = ex.execute("mouse_script", {"steps": steps, "speed": 0})
+    assert out["completed"], out.get("stopped")
+    ppm = win.view2d.px_per_mm()
+    end = next(n for n in win.model.root.walk() if n.type == "line")
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "click", "in": "sketch",
+         "at": [end.params["x2"] + 0.004, end.params["y2"]]}]})
+    assert not any("zoomed" in n for r in out["steps"]
+                   for n in r.get("notes", [])), out["steps"]
+    assert win.view2d.px_per_mm() < ppm * 2
