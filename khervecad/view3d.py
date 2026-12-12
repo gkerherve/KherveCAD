@@ -1114,6 +1114,28 @@ class View3D(QWidget):
         span = sorted(hi[k] - lo[k] for k in range(3))
         return span[0] <= self.SLAB_MM and span[2] >= 10 * span[0]
 
+    #: a click this near (px) the part's outline takes its edge
+    OUTLINE_PX = 4
+
+    def _pick_near(self, tris, projector, x, y):
+        """anchors.pick, and on a miss the nearest hit within
+        `OUTLINE_PX`: an edge on the part's OUTLINE has the part on one
+        side only, and a click rounded to its pixel fell outside it
+        (the Small hollow box's upright edge by mouse, 2026-12-12) —
+        describe_pick then snaps the face point onto that edge."""
+        from . import anchors
+        index, point = anchors.pick(tris, projector, x, y)
+        if index is not None:
+            return index, point
+        r = self.OUTLINE_PX
+        for d in (1, r / 2.0, r):
+            for dx, dy in ((d, 0), (-d, 0), (0, d), (0, -d),
+                           (d, d), (-d, d), (d, -d), (-d, -d)):
+                index, point = anchors.pick(tris, projector, x + dx, y + dy)
+                if index is not None:
+                    return index, point
+        return None, None
+
     def _pick_at(self, x, y, quick=False):
         """``(desc, key)`` for the face/edge under screen (x, y), or
         ``(None, None)`` — key is the owning group key (two-click
@@ -1139,13 +1161,13 @@ class View3D(QWidget):
         groups = self._pick_groups
         if groups is None:
             owner, key, start = self.mesh, None, 0
-            index, point = anchors.pick(self.mesh, projector, x, y)
+            index, point = self._pick_near(self.mesh, projector, x, y)
         else:
             dead = ((0.0, 0.0, 0.0),) * 3      # a degenerate: never hit
             tris = [t for _key, ts in groups
                     for t in (ts if not self._edge_on_slab(ts, eye, forward)
                               else [dead] * len(ts))]
-            index, point = anchors.pick(tris, projector, x, y)
+            index, point = self._pick_near(tris, projector, x, y)
             owner, key, start = None, None, 0
             if index is not None:
                 # describe within the owner's own mesh so the face
