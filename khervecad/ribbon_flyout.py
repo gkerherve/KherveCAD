@@ -16,10 +16,13 @@ the OpenSCAD 2D shapes...) leave the SolidWorks Features and Sketch tabs
 for an OpenSCAD tab of their own (`MOVED_ACTIONS`, ribbon.SW_MOVED).
 Classic and Fusion layouts are unchanged.
 """
-from PyQt5.QtCore import QSettings, QTimer
+from PyQt5.QtCore import QPointF, QSettings, QTimer
+from PyQt5.QtGui import QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import QApplication, QMenu, QToolButton
 
 _SETTINGS = ("Kherve", "KherveCAD")
+#: width of the arrow strip (px)
+ARROW_W = 9
 KEY = "ribbon/flyout/"
 
 _RELATIONS = ["con_coincident", "con_horizontal", "con_vertical",
@@ -120,6 +123,14 @@ class FlyoutButton(QToolButton):
             menu.addAction(act)
         self.setMenu(menu)
         self.setPopupMode(QToolButton.MenuButtonPopup)
+        # the theme gives the arrow strip no style, and it painted a black
+        # block: a slim clear strip with our own chevron (paintEvent)
+        self.setStyleSheet(
+            "QToolButton { padding-right: %dpx; }"
+            "QToolButton::menu-button { border: none; background: "
+            "transparent; width: %dpx; }"
+            "QToolButton::menu-arrow { image: none; }"
+            % (ARROW_W + 1, ARROW_W))
         keys = [key_of(a) for a in actions]
         last = QSettings(*_SETTINGS).value(KEY + head, "")
         shown = actions[keys.index(last)] if last in keys else actions[0]
@@ -137,6 +148,20 @@ class FlyoutButton(QToolButton):
         caption = _CAPTION.get(self.head)
         self.setText(self.label(action, caption))
         self.setToolTip(action.toolTip())
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        color = self.palette().color(self.foregroundRole())
+        color.setAlpha(170)
+        painter.setPen(QPen(color, 1.3))
+        cx = self.width() - ARROW_W / 2.0 - 0.5
+        cy = self.height() / 2.0 + 1.0
+        painter.drawPolyline(QPolygonF([QPointF(cx - 2.5, cy - 1.3),
+                                        QPointF(cx, cy + 1.3),
+                                        QPointF(cx + 2.5, cy - 1.3)]))
+        painter.end()
 
     def members(self):
         return list(self.menu().actions())
@@ -176,7 +201,7 @@ def pick(player, button, action):
         done.append(True)
 
     QTimer.singleShot(120, click_item)
-    arrow = QPoint(button.width() - 5, button.height() // 2)
+    arrow = QPoint(button.width() - ARROW_W // 2, button.height() // 2)
     player.click(button, point=arrow)
     if not done:
         menu = QApplication.activePopupWidget()
