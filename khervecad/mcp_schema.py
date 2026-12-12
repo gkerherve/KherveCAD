@@ -4135,6 +4135,20 @@ TOOLS = [
             "detail": {"type": "integer",
                        "description": "Segments across a round; "
                                       "default 6."},
+            "distance2": {"type": "number",
+                          "description": "Chamfer only: the setback "
+                                         "on the OTHER face (mm), for "
+                                         "an uneven chamfer "
+                                         "(distance-distance). 0 = "
+                                         "equal."},
+            "angle": {"type": "number",
+                      "description": "Chamfer only: angle-distance "
+                                     "— degrees off the first face "
+                                     "(45 on a square edge = even)."},
+            "flip": {"type": "boolean",
+                     "description": "Chamfer only: swap which face "
+                                    "takes `radius` and which "
+                                    "`distance2` / the angle."},
         }, ["node_id"]),
     },
 

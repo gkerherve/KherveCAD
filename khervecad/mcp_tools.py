@@ -2923,6 +2923,12 @@ class McpToolExecutor:
             target.params["kind"] = params["kind"]
         if params.get("detail") is not None:
             target.params["detail"] = max(1, int(params["detail"]))
+        # an UNEVEN chamfer: distance-distance or angle-distance
+        for key in ("distance2", "angle"):
+            if params.get(key) is not None:
+                target.params[key] = float(params[key])
+        if params.get("flip") is not None:
+            target.params["flip"] = bool(params["flip"])
         self._model.node_changed.emit(target)
         errors = validate(self._model.root)
         out = {"fillet": target.id, "name": target.name,

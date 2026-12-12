@@ -89,7 +89,14 @@ NODE_TYPES = {
                 ("edges", "Edges", "rows",
                  ["X1", "Y1", "Z1", "X2", "Y2", "Z2"], None),
                 ("faces", "Faces", "rows",
-                 ["X", "Y", "Z", "NX", "NY", "NZ"], None)]),
+                 ["X", "Y", "Z", "NX", "NY", "NZ"], None),
+                # an UNEVEN chamfer (SolidWorks' distance-distance and
+                # angle-distance; schema-only, 0 = an even one)
+                ("distance2", "Chamfer distance 2 (0 = equal)", "float",
+                 0.0, 1e4),
+                ("angle", "Chamfer angle from face 1 (0 = use distance 2)",
+                 "float", 0.0, 89.0),
+                ("flip", "Flip chamfer sides", "bool", None, None)]),
 }
 
 #: OpenSCAD: the boolean the fillet compiles to. The polyhedra are
@@ -97,7 +104,8 @@ NODE_TYPES = {
 #: node from radius / kind / detail / edges and the children.
 HELPER = """\
 module kcad_fillet(radius = 2, kind = "round", detail = 6, edges = [],
-                   faces = [], cuts = [], adds = []) {
+                   faces = [], distance2 = 0, angle = 0, flip = false,
+                   cuts = [], adds = []) {
     union() {
         difference() {
             children();
@@ -290,7 +298,39 @@ def chain(edges, seed, max_turn: float = MAX_TURN, through=None) -> dict:
 
 
 # ----------------------------------------------------------- profile
-def profile(edge, radius: float, kind: str, detail: int) -> tuple:
+def uneven(p, env=None) -> tuple:
+    """(distance2, angle, flip) of a chamfer node's params, or None for
+    an even chamfer / a round."""
+    if str(p.get("kind", "round")) != "chamfer":
+        return None
+    d2 = _num(p.get("distance2", 0) or 0, env or {}, 0.0)
+    ang = _num(p.get("angle", 0) or 0, env or {}, 0.0)
+    flip = bool(p.get("flip"))
+    if d2 <= 0 and ang <= 0 and not flip:
+        return None
+    return (d2, ang, flip)
+
+
+def _chamfer_pair(r, d1, d2, angle):
+    """On face L (the u axis) at d1, on the ray *r* at d2 (or found by
+    the angle); flip handled by the caller by swapping roles."""
+    x_r, y_r = r
+    if angle > 0:
+        # the line from (d1, 0) back over the part at *angle* to face L
+        # meets the ray q * r: (d1 - s cos a, s sin a) = (q x_r, q y_r)
+        a = math.radians(angle)
+        ca, sa = math.cos(a), math.sin(a)
+        sg = 1.0 if y_r >= 0 else -1.0     # which side of L face R lies
+        den = sg * sa * x_r + y_r * ca
+        q = d1 * sg * sa / den if abs(den) > 1e-12 else d1
+        d2 = max(q, 1e-6)
+    elif d2 <= 0:
+        d2 = d1
+    return (d1, 0.0), (d2 * x_r, d2 * y_r)
+
+
+def profile(edge, radius: float, kind: str, detail: int,
+            uneven_=None) -> tuple:
     """The cutter's cross-section for *edge*: ``(u, v, points2d)`` —
     a frame perpendicular to the edge (u into face L, v = t x u, so
     u x v = t) and the polygon in it: the edge point E, the tangent
@@ -304,7 +344,20 @@ def profile(edge, radius: float, kind: str, detail: int) -> tuple:
     x_r, y_r = _dot(dr, u), _dot(dr, v)
     beta = math.acos(max(-1.0, min(1.0, _dot(dl, dr))))   # between faces
     beta = max(beta, math.radians(1.0))
-    if kind == "chamfer":
+    if kind == "chamfer" and uneven_:
+        d2, ang, flip = uneven_
+        pl, pr = _chamfer_pair((x_r, y_r), radius, d2, ang)
+        if flip:
+            # distance 1 (and the angle) on face R instead: the same
+            # cut reflected across the faces' bisector, which swaps them
+            bx, by = _unit_2d((1.0 + x_r, y_r))
+
+            def refl(p):
+                k = 2.0 * (p[0] * bx + p[1] * by)
+                return (k * bx - p[0], k * by - p[1])
+            pl, pr = refl(pr), refl(pl)
+        pts = [(0.0, 0.0), pl, pr]
+    elif kind == "chamfer":
         s = radius
         pts = [(0.0, 0.0), (s, 0.0), (s * x_r, s * y_r)]
     else:
@@ -927,7 +980,8 @@ def _pair(names, e):
 
 def compute(tris, seeds, radius: float, kind: str = "round",
             detail: int = 6, min_angle: float = MIN_ANGLE,
-            faces=(), places=None, names=None, named=None) -> dict:
+            faces=(), places=None, names=None, named=None,
+            uneven_=None) -> dict:
     """``{"cuts": [tris...], "adds": [tris...], "missing": [seed...],
     "chains": n}`` for the remembered *seeds* on the mesh *tris*."""
     edges = crease_edges(tris, min_angle)
@@ -1052,9 +1106,13 @@ def compute(tris, seeds, radius: float, kind: str = "round",
         runs.append(run)
         if _too_short(run, float(radius)):
             continue
+        if uneven_ and kind == "chamfer":
+            section = (lambda e, r=float(radius):
+                       profile(e, r, "chamfer", int(detail), uneven_))
+        else:
+            section = _chamfer_section(kind, float(radius), int(detail))
         body = strip(run, float(radius), kind, int(detail),
-                     section=_chamfer_section(kind, float(radius),
-                                              int(detail)))
+                     section=section)
         if around is None:
             around = _vertex_normals(tris)
         body = _trim_ends(body, run, around)
@@ -1077,8 +1135,9 @@ def compute(tris, seeds, radius: float, kind: str = "round",
     #    left a sliver standing (the user's chamfer). Bevel's corner
     #    piece — the rolling ball's patch, or a chamfer's triangle — fills
     #    the gap between them.
-    cuts.extend(_corner_pieces(edges, runs, float(radius), kind,
-                               int(detail), adds))
+    if not uneven_:     # Bevel's corner pieces are even ones
+        cuts.extend(_corner_pieces(edges, runs, float(radius), kind,
+                                   int(detail), adds))
     return dict(cuts=cuts, adds=adds, missing=missing, chains=len(seen))
 
 
@@ -1366,7 +1425,8 @@ def baked(node, env) -> dict:
                          str(p.get("kind", "round")),
                          int(_num(p.get("detail", 6), env, 6.0)),
                          faces=p.get("faces") or [], places=places,
-                         names=names, named=named)
+                         names=names, named=named,
+                         uneven_=uneven(p, env))
         result["cut_polys"] = [bake.to_polyhedron(t) for t in result["cuts"]]
         result["add_polys"] = [bake.to_polyhedron(t) for t in result["adds"]]
         result["key"] = key
@@ -1396,7 +1456,13 @@ def statement(node, fmt) -> str:
             f'kind = "{kind}", detail = {fmt(p.get("detail", 6))}, '
             f"edges = {bake._rows(p.get('edges') or [], fmt)},"
             + (f" faces = {bake._rows(p['faces'], fmt)},"
-               if p.get("faces") else "") + "\n"
+               if p.get("faces") else "")
+            + (f" distance2 = {fmt(p['distance2'])},"
+               if kind == "chamfer" and p.get("distance2") else "")
+            + (f" angle = {fmt(p['angle'])},"
+               if kind == "chamfer" and p.get("angle") else "")
+            + (" flip = true," if kind == "chamfer" and p.get("flip")
+               else "") + "\n"
             f"    cuts = {polys(cut_polys)},\n"
             f"    adds = {polys(add_polys)})")
 
@@ -1425,6 +1491,12 @@ def build(parser, positional, named):
         if isinstance(faces, list) else []
     if face_rows:
         params["faces"] = face_rows
+    for key in ("distance2", "angle"):
+        value = num(named.get(key, 0), 0)
+        if value:
+            params[key] = value
+    if named.get("flip") in (True, "true", 1):
+        params["flip"] = True
     return CadNode("fillet", NODE_TYPES["fillet"]["label"], params)
 
 

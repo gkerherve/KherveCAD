@@ -219,6 +219,20 @@ def start(window, node) -> bool:
 
     def on_pick(desc, _key):
         if desc is None:                     # finished / cancelled
+            from . import fillet_panel
+            fillet_panel.close(window)
+            if pending.get("cancelled"):
+                # the window's Cancel: the clicks not applied are dropped,
+                # and a fillet left with no edge at all goes away
+                pending["edges"], pending["faces"] = [], []
+                pending["lines"] = []
+                view.pick_lines = []
+                if not (node.params.get("edges") or
+                        node.params.get("faces")) and \
+                        node.parent is not None:
+                    model.ungroup(node)
+                window.statusBar().showMessage("Fillet cancelled.", 3000)
+                return
             commit()
             pending["lines"] = []
             window.statusBar().showMessage(
@@ -275,4 +289,14 @@ def start(window, node) -> bool:
         view.update()
 
     arm()
+    try:                       # the window: type, sizes, chamfer kind, OK
+        from . import fillet_panel
+
+        def cancel():
+            pending["cancelled"] = True
+            view.cancel_pick()
+        fillet_panel.open_panel(window, node, on_ok=view.cancel_pick,
+                                on_cancel=cancel)
+    except Exception:                      # pragma: no cover - UI only
+        pass
     return True

@@ -285,7 +285,10 @@ def test_picking_an_edge_and_a_face_adds_local_seeds(window):
     assert (node.params.get("edges") or []) == before   # no rebuild yet
     assert window.view3d.pick_lines                     # but drawn
     assert window.view3d._pick_cb is not None         # re-armed
-    window.view3d._pick_cb(dict(kind="edge", seg=seg), node)  # dup
+    # a second click on the same edge takes it out, a third puts it
+    # back (SolidWorks' toggle)
+    window.view3d._pick_cb(dict(kind="edge", seg=seg), node)
+    window.view3d._pick_cb(dict(kind="edge", seg=seg), node)
     changes = []
     model.node_changed.connect(lambda n: changes.append(n))
     window.view3d.cancel_pick()
@@ -632,3 +635,55 @@ def test_the_cut_preview_is_kept_between_asks(app, monkeypatch):
     node.params["radius"] = 6.0
     smaller = mesh.tessellate(doc.root)
     assert len(calls) == 2 and _volume(smaller) < _volume(first)
+
+
+def _cut_box(cut):
+    xs = [p[k] for t in cut for p in t for k in (0,)]
+    ys = [p[1] for t in cut for p in t]
+    zs = [p[2] for t in cut for p in t]
+    return min(xs), max(ys) - min(ys), max(zs) - min(zs)
+
+
+@pytest.mark.parametrize("uneven, area", [
+    ((2.0, 0.0, False), 0.5 * 4 * 2),            # distance-distance
+    ((2.0, 0.0, True), 0.5 * 4 * 2),             # flipped
+    ((0.0, 30.0, False), 0.5 * 4 * 4 * math.tan(math.radians(30))),
+    ((0.0, 45.0, False), 0.5 * 4 * 4),           # 45° = even
+])
+def test_an_uneven_chamfer_cuts_its_own_triangle(app, uneven, area):
+    # SolidWorks' distance-distance and angle-distance (the wheel's
+    # spoke chamfer was 4.1 to 4.4 mm wide: an even one cannot)
+    doc, cube = _box()
+    tris = mesh.tessellate(doc.root)
+    result = fillet.compute(tris, [[0, 0, 20, 40, 0, 20]], 4.0, "chamfer",
+                            uneven_=uneven)
+    cut = result["cuts"][0]
+    assert _closed(cut)
+    grown = (1 + fillet.GROW) ** 2
+    assert _volume(cut) == pytest.approx(area * 40 * grown, rel=0.003)
+
+
+def test_flip_swaps_the_two_distances(app):
+    doc, cube = _box()
+    tris = mesh.tessellate(doc.root)
+    seed = [[0, 0, 20, 40, 0, 20]]
+    a = fillet.compute(tris, seed, 4.0, "chamfer",
+                       uneven_=(1.0, 0.0, False))["cuts"][0]
+    b = fillet.compute(tris, seed, 4.0, "chamfer",
+                       uneven_=(1.0, 0.0, True))["cuts"][0]
+    _x, dy_a, dz_a = _cut_box(a)
+    _x, dy_b, dz_b = _cut_box(b)
+    assert {round(dy_a), round(dz_a)} == {4, 1}
+    assert round(dy_a) == round(dz_b) and round(dz_a) == round(dy_b)
+
+
+def test_an_uneven_chamfer_round_trips_through_scad(app):
+    doc, cube = _box()
+    node = doc.wrap_nodes([cube], "fillet")
+    node.params.update(kind="chamfer", radius=4.0, distance2=2.0,
+                       flip=True, edges=[[0, 0, 20, 40, 0, 20]])
+    code = doc.to_scad()
+    assert "distance2 = 2" in code and "flip = true" in code
+    back, _warn = scadparse.parse_scad(code)
+    f = next(n for n in back.walk() if n.type == "fillet")
+    assert f.params["distance2"] == 2 and f.params["flip"] is True
