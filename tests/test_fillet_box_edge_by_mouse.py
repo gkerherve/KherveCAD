@@ -60,3 +60,32 @@ def test_fillet_picks_a_box_upright_edge(setup):
     fil = [n for n in win.model.root.walk() if n.type == "fillet"]
     assert fil, win.statusBar().currentMessage()
     assert fil[0].params.get("edges")
+
+
+def test_r8_on_a_7mm_upright_edge_rounds_it(setup):
+    """R8 on the upright edges of a 7 mm plate: the edge is shorter than
+    the round, but it runs corner to corner — it is rounded (it was left
+    sharp as a tessellation nick)."""
+    win, ex = setup
+    run = lambda steps: ex.execute(          # noqa: E731
+        "mouse_script", {"speed": 0, "picture": False, "steps": steps})
+    out = run([
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"},
+        {"do": "frame", "rect": [-40, -25, 80, 50]},
+        {"do": "press", "button": "rect_center"},
+        {"do": "click", "in": "sketch", "at": [0, 0]},
+        {"do": "click", "in": "sketch", "at": [25, 14]},
+        {"do": "key", "key": "Escape", "in": "sketch"},
+        {"do": "tab", "name": "Features"},
+        {"do": "press", "button": "linear_extrude"},
+        {"do": "type", "field": "height", "text": "7"}, {"do": "ok"},
+        {"do": "view", "name": "Isometric"},
+        {"do": "press", "button": "fillet"},
+        {"do": "click", "in": "3d", "world": [25, -14, 3.5]},
+        {"do": "type", "field": "radius", "text": "8"}, {"do": "ok"}])
+    assert out["completed"], out.get("stopped")
+    vol = ex.execute("mass_properties", {})["volume_mm3"]
+    want = 50 * 28 * 7 - (1 - 3.14159265 / 4) * 64 * 7
+    assert vol == pytest.approx(want, rel=2e-3)

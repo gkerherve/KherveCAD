@@ -1110,7 +1110,10 @@ def compute(tris, seeds, radius: float, kind: str = "round",
         seen.add(key)
         runs.append(run)
         if _too_short(run, float(radius)):
-            continue
+            if around is None:
+                around = _vertex_normals(tris)
+            if not _cornered(run, around):
+                continue
         if uneven_ and kind == "chamfer":
             section = (lambda e, r=float(radius):
                        profile(e, r, "chamfer", int(detail), uneven_))
@@ -1155,6 +1158,15 @@ def _too_short(run, radius):
     pts = run["points"]
     return sum(_len(_sub(pts[k + 1], pts[k]))
                for k in range(len(pts) - 1)) < radius
+
+
+def _cornered(run, around):
+    """Both ends of an open run are real CORNERS — three faces or more
+    meet there: a 7 mm upright edge of a 7 mm plate rounded R8 is a
+    fillet, not a nick (the Small hollow box by mouse, 2026-12-12)."""
+    pts = run["points"]
+    return all(len(around.get(_vkey(p), ())) >= 3
+               for p in (pts[0], pts[-1]))
 
 
 #: a strip may reach this many radii past its edge's own box
