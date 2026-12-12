@@ -1292,6 +1292,12 @@ class ObjectTree(QTreeWidget):
             menu.addAction(icons.icon("mdi.pencil-box-outline"),
                            language.tr("End Sketch"),
                            lambda: sketch_mode.finish(win))
+        if not sketch_mode.sketching(win):
+            # SolidWorks' Edit Feature: the feature's own window again
+            from . import edit_feature
+            edit_feature.add(menu, win, nodes)
+        if sketch_mode.sketching(win):
+            pass
         elif normal_to.sketch_node(win) is not None:
             # SolidWorks' Edit Sketch: turn to the shape, sketch on it
             menu.addAction(icons.icon("mdi.pencil-box-outline"),

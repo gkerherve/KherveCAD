@@ -62,7 +62,8 @@ from PyQt5.QtGui import QColor, QKeySequence, QMouseEvent, QPainter, QPen
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import (QAbstractButton, QAction, QApplication,
                              QCheckBox, QComboBox, QDialog, QDoubleSpinBox,
-                             QLineEdit, QMessageBox, QPushButton, QSpinBox,
+                             QLineEdit, QMenu, QMessageBox, QPushButton,
+                             QSpinBox,
                              QTabBar, QToolButton, QWidget)
 
 #: the pace a script plays at unless told otherwise: 3 = quick but
@@ -212,6 +213,8 @@ class Player:
         self.win = win
         self.speed = max(0.0, float(speed))
         self.values, self.answers = [], []
+        self.menus = []                 # right-click menu items to pick
+        self._context = False           # the tree's own menu is opening
         self.problems = []
         self.notes, self.errors = [], []
         self._handled = None
@@ -260,6 +263,11 @@ class Player:
         try:
             w = QApplication.activePopupWidget() \
                 or QApplication.activeModalWidget()
+            if isinstance(w, QMenu) and w is not self._handled and \
+                    (self.menus or self._context):
+                self._handled = w
+                self._pick_menu(w)
+                return
             if not isinstance(w, QDialog) or w is self._handled:
                 return
             self._handled = w
@@ -283,6 +291,37 @@ class Player:
             QTest.keyClick(edit, Qt.Key_Return)
         except Exception as exc:                 # never out of a Qt slot
             self.errors.append(f"while answering a box: {exc}")
+
+    def _pick_menu(self, menu):
+        """A right-click menu runs its own loop too: trigger the queued
+        item (searched in its submenus, the start of its text is enough),
+        or close it and say what it offered. Only with a `menu` step
+        queued: a ribbon flyout is a menu the script opens itself."""
+        def items(m):
+            for a in m.actions():
+                if a.menu() is not None:
+                    yield from items(a.menu())
+                elif a.isEnabled() and _plain(a.text()):
+                    yield a
+        found = list(items(menu))
+        if not self.menus:
+            self.notes.append("a menu opened and was closed — queue a "
+                              "`menu` step before the right-click")
+        else:
+            want = _plain(self.menus.pop(0))
+            hit = next((a for a in found if _plain(a.text()) == want),
+                       None) or next((a for a in found if
+                                      _plain(a.text()).startswith(want)),
+                                     None)
+            if hit is not None:
+                self.notes.append("chose " + hit.text().replace("&", ""))
+                menu.close()
+                QTimer.singleShot(0, hit.trigger)
+                return
+            self.problems.append(f"the menu has no item {want!r}")
+        self.notes.append("menu items: " + ", ".join(
+            a.text().replace("&", "") for a in found[:40]))
+        menu.close()
 
     def _answer(self, dialog):
         title = dialog.windowTitle() or type(dialog).__name__
@@ -870,6 +909,8 @@ class Player:
             self.values.extend(str(v) for v in step.get("list") or [])
         elif do == "answer":
             self.answers.append(str(step.get("button") or ""))
+        elif do == "menu":
+            self.menus.append(str(step.get("item") or ""))
         elif do == "type":
             self._type(step)
         elif do == "prop":
@@ -1114,13 +1155,26 @@ class Player:
             raise ScriptError("no such row in the tree")
         tree.scrollToItem(item)
         rect = tree.visualItemRect(item)
-        self.click(tree.viewport(),
-                   QPoint(rect.left() + 30, rect.center().y()),
+        at = QPoint(rect.left() + 30, rect.center().y())
+        self.click(tree.viewport(), at,
                    double=bool(step.get("double")),
                    button=Qt.RightButton if step.get("right")
                    else Qt.LeftButton,
                    mods=Qt.ControlModifier if step.get("ctrl")
                    else Qt.NoModifier)
+        if step.get("right"):
+            # a real right click is followed by Qt's context-menu event;
+            # QTest's is not, so no menu ever opened
+            from PyQt5.QtGui import QContextMenuEvent
+            vp = tree.viewport()
+            self._handled = None
+            self._context = True
+            try:
+                QApplication.sendEvent(vp, QContextMenuEvent(
+                    QContextMenuEvent.Mouse, at, vp.mapToGlobal(at)))
+            finally:
+                self._context = False
+            self.wait(PAUSE)
 
     def _key(self, step, mods):
         name = str(step.get("key") or "")
