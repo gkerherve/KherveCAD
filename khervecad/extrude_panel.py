@@ -519,7 +519,21 @@ def show(window, tool):
     panel.busy = False
     panel.hint("Drag the blue arrow in the 3D view, or set the options "
                "here; every change shows at once. OK keeps it.")
-    panel.selection("profiles", "Profiles", profiles_text(ext))
+    from . import profile_pick
+
+    def profiles(_key):
+        # pick the extrude's regions again (Edit Feature), or stop
+        if profile_pick.active(window):
+            profile_pick.stop(window)
+            return
+        if panel.ext is None:
+            return
+        panel.set_active("profiles")
+        profile_pick.start(window, panel.ext, on_change=lambda: (
+            panel.boxes["profiles"].set_text(profiles_text(ext))
+            if panel.ext is not None else None))
+    panel.selection("profiles", "Profiles", profiles_text(ext),
+                    on_activate=profiles)
     panel.set_active("profiles")
     from . import extrude_from
 
@@ -652,6 +666,11 @@ def close(window, tool=None):
                          and panel.tool() is not tool):
         return
     window._extrude_panel = None
+    try:
+        from . import profile_pick
+        profile_pick.stop(window)
+    except Exception:                          # pragma: no cover
+        pass
     try:
         window.model.node_changed.disconnect(panel._follow)
     except (TypeError, RuntimeError):
