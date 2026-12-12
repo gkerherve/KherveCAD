@@ -307,3 +307,28 @@ def test_an_arc_is_clicked_at_its_middle():
     assert _arc_middle(arc, "p1") is None
     straight = CadNode("line", "Line 1", params=dict(x1=0, y1=0, x2=1, y2=0))
     assert _arc_middle(straight, "") is None
+
+
+def test_a_click_near_another_point_zooms_instead_of_snapping(setup):
+    # zoomed out, a click 3 mm from a line end snapped onto it and drew
+    # a line of no length (the tire's (100, 25) corner)
+    win, ex = setup
+    steps = [
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"},
+        {"do": "frame", "rect": [-400, -250, 800, 500]},
+        {"do": "press", "button": "line"},
+        {"do": "click", "in": "sketch", "at": [0, 0]},
+        {"do": "click", "in": "sketch", "at": [100, 0]},
+        {"do": "click", "in": "sketch", "at": [100, 3]},
+        {"do": "key", "key": "Escape", "in": "sketch"},
+    ]
+    out = ex.execute("mouse_script", {"steps": steps, "speed": 0})
+    assert out["completed"], out.get("stopped")
+    from khervecad.model import CadNode
+    lines = [n for n in win.model.root.walk() if n.type == "line"]
+    short = [n for n in lines if abs(n.params["x1"] - n.params["x2"]) +
+             abs(n.params["y1"] - n.params["y2"]) < 0.5]
+    assert len(lines) == 2 and not short, [n.params for n in lines]
+    assert abs(lines[1].params["y2"] - 3) < 0.01

@@ -517,6 +517,38 @@ class Player:
         raise ScriptError("in must be '3d', 'sketch', 'top', 'front' "
                           "or 'right'")
 
+    def _clear_snap(self, x, y):
+        """Zoom the sketch in about (x, y) when another shape's point
+        lies inside the snap circle there, as a person would: zoomed
+        out, a click 3 mm from a line end snapped onto it and drew a
+        line of no length."""
+        from .view2d import FEATURE_SNAP_PX
+        view = self.win.view2d
+        scene = view.scene()
+        try:
+            pts = list(scene.feature_points()) + [QPointF(0, 0)]
+        except Exception:
+            return
+        near = min((((p.x() - x) ** 2 + (p.y() - y) ** 2) ** 0.5
+                    for p in pts), default=None)
+        if near is None or near < 1e-3:
+            return                      # the point itself: snap is wanted
+        ppm = view.px_per_mm()
+        need = 2.5 * FEATURE_SNAP_PX / near      # px a mm to clear it
+        if ppm >= need:
+            spot = view.mapFromScene(QPointF(x, y))
+            if not view.viewport().rect().adjusted(8, 8, -8, -8).contains(
+                    spot):
+                view.centerOn(QPointF(x, y))     # zoomed in earlier
+                self.wait(PAUSE)
+            return
+        f = need / max(ppm, 1e-9)
+        view.scale(f, f)
+        view.centerOn(QPointF(x, y))
+        self.notes.append(f"zoomed the sketch in x{f:.1f}: a point "
+                          f"{near:.2f} mm away would have snapped")
+        self.wait(PAUSE)
+
     def point(self, step, key=None):
         """(widget, QPoint) of a click / drag end."""
         where = str(step.get("in") or "3d").lower()
@@ -529,6 +561,8 @@ class Player:
             xy = spot if spot is not None else step.get("at")
             if xy is None or len(xy) != 2:
                 raise ScriptError("a sketch click needs at: [x, y]")
+            if key is None:              # a click, never mid-drag
+                self._clear_snap(float(xy[0]), float(xy[1]))
             return widget, self.win.view2d.mapFromScene(
                 QPointF(float(xy[0]), float(xy[1])))
         pane = self.pane(where)
