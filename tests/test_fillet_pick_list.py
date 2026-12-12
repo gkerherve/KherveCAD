@@ -136,3 +136,54 @@ def test_right_click_a_row_removes_it(setup):
     acts[0].trigger()
     menu.close()
     assert len(_rows(lst)) == 1 and "30.0 mm" in _rows(lst)[0]
+
+
+def test_right_click_on_a_rounded_edge_finds_that_edge(app):
+    """Not only the small R10 tag: a right-click on the rounded edge
+    itself names that edge, so Remove takes only it (the part's Delete
+    took every R10)."""
+    from khervecad import mesh, toolbar_style, view3d_menu
+    from khervecad.mainwindow import MainWindow
+    from khervecad.mcp_tools import McpToolExecutor
+    from PyQt5.QtCore import QPoint
+    win = MainWindow()
+    win.resize(1600, 960)
+    toolbar_style.apply(win, "SolidWorks", remember=False)
+    win.show()
+    QTest.qWait(200)
+    try:
+        ex = McpToolExecutor(win)
+        ex.execute("apply_code", {"code": (
+            "linear_extrude(height = 25) polygon([[-70, 0], [70, 0], "
+            "[70, 60], [30, 100], [-30, 100], [-70, 60]]);")})
+        body = next(n for n in win.model.root.walk()
+                    if n.type == "linear_extrude")
+        edges = [[70, 0, 0, 70, 0, 25], [-70, 0, 0, -70, 0, 25],
+                 [-70, 60, 0, -70, 60, 25], [70, 60, 0, 70, 60, 25]]
+        ex.execute("fillet_edges", {"node_id": body.id, "radius": 10,
+                                    "edges": edges})
+        f = next(n for n in win.model.root.walk() if n.type == "fillet")
+        view = win.view3d
+        view.set_view("Isometric")
+        view.fit()
+        QTest.qWait(100)
+        eye, right, up, forward = view._camera()
+        # a point on the edge's screen line, a little off it
+        a = view._project(eye, right, up, forward, (70, 0, 5))
+        b = view._project(eye, right, up, forward, (70, 0, 20))
+        pos = QPoint(int((a[0] + b[0]) / 2) + 4, int((a[1] + b[1]) / 2))
+        assert view3d_menu.fillet_edge_at(win, pos) == (f, "edges", 0)
+        full = ex.execute("mass_properties", {})["volume"]
+        view3d_menu.remove_fillet_row(win, f, "edges", 0)
+        QTest.qWait(50)
+        assert len(f.params["edges"]) == 3            # only that one
+        one = ex.execute("mass_properties", {})["volume"]
+        # one 90° corner back: 10² − π·10²/4 ≈ 21.46 mm² over 25 mm
+        assert one - full == pytest.approx(21.46 * 25, rel=0.05)
+        # far from any edge: nothing
+        c = view._project(eye, right, up, forward, (0, 30, 25))
+        assert view3d_menu.fillet_edge_at(
+            win, QPoint(int(c[0]), int(c[1]))) is None
+    finally:
+        win._dirty = False
+        win.close()

@@ -95,6 +95,63 @@ def feature_label_at(window, pos):
     return None
 
 
+EDGE_PX = 14          # how near a right-click must be to a rounded edge
+
+
+def fillet_edge_at(window, pos, part=None):
+    """(fillet, "edges", row) of the rounded edge nearest *pos* on
+    screen within EDGE_PX, else None — so a right-click ON the edge, not
+    only on its small R10 tag, can take that one edge out (2026-12-12,
+    the user: the part's Delete took every R10 away)."""
+    from . import anchors, mesh
+    view = window.view3d
+    eye, right, up, forward = view._camera()
+    env = anchors.doc_env(window.model)
+    iso = window.builder.isolated_component() if hasattr(
+        window.builder, "isolated_component") else None
+    roots = [part] if part is not None else [window.model.root]
+    seen, best, best_d = set(), None, EDGE_PX
+    for root in roots:
+        nodes = list(root.walk())
+        n = root.parent
+        while n is not None:              # a fillet wrapped round it
+            nodes.append(n)
+            n = n.parent
+        for node in nodes:
+            if node.type != "fillet" or node.id in seen:
+                continue
+            seen.add(node.id)
+            try:
+                m = mesh.ancestor_matrix(node, env, stop=iso)
+            except Exception:
+                continue
+
+            def world(p):
+                return tuple(m[i][0] * p[0] + m[i][1] * p[1] +
+                             m[i][2] * p[2] + m[i][3] for i in range(3))
+            for k, e in enumerate(node.params.get("edges") or []):
+                if len(e) < 6:
+                    continue
+                a = view._project(eye, right, up, forward,
+                                  world([float(v) for v in e[:3]]))
+                b = view._project(eye, right, up, forward,
+                                  world([float(v) for v in e[3:6]]))
+                if a is None or b is None:
+                    continue
+                d = _segment_px(pos.x(), pos.y(), a, b)
+                if d < best_d:
+                    best, best_d = (node, "edges", k), d
+    return best
+
+
+def _segment_px(x, y, a, b):
+    ax, ay, bx, by = a[0], a[1], b[0], b[1]
+    dx, dy = bx - ax, by - ay
+    t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, (
+        (x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+    return ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2) ** 0.5
+
+
 def remove_fillet_row(window, node, key, index):
     """Take one edge / face out of a fillet; the last one gone, the
     fillet goes and the part is left unrounded."""
@@ -210,6 +267,12 @@ def context_menu(window, pos):
     else:
         node = part_at(window, pos)
         tree = window.builder.active_tree()
+        edge = fillet_edge_at(window, pos) if node is not None else None
+        if edge is not None:
+            # the rounded edge under the mouse first: its own Remove, so
+            # the part's Delete below is not taken for it
+            fillet_menu(window, menu, *edge)
+            menu.addSeparator()
         if node is not None:
             tree.select_nodes([node])
             menu.addSection(node.name or tr("Part"))
@@ -230,7 +293,9 @@ def context_menu(window, pos):
             menu.addSeparator()
             menu.addAction(icons.icon("mdi.eye-off"), tr("Hide"),
                            lambda: window.model.set_visible(node, False))
-            menu.addAction(icons.icon("mdi.delete"), tr("Delete"),
+            menu.addAction(icons.icon("mdi.delete"),
+                           tr("Delete “{name}” (the whole part)").format(
+                               name=node.name),
                            lambda: _delete(window, node))
     menu.addSeparator()
     from . import viewnav
