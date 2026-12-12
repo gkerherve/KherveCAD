@@ -99,8 +99,13 @@ def _holds_a_part(node):
     part AND its old face sketch: Sketch Mode then reopened that sketch
     instead of starting one on the clicked face (2026-11-15)."""
     from .model import SHAPE_3D
+    # an EXTRUSION inside is a part too (a Fillet round an extruded
+    # circle reopened the boss's sketch — 2026-12-12, the flange
+    # coupling); the selected extrude itself still means Edit Sketch
     return any(c.category == SHAPE_3D or
-               c.type in ("polyhedron", "stl_import")
+               c.type in ("polyhedron", "stl_import") or
+               (c is not node and c.type in ("linear_extrude",
+                                             "rotate_extrude"))
                for c in node.walk())
 
 

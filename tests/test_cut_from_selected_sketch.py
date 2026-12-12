@@ -110,3 +110,33 @@ def test_drag_extrude_on_a_made_cut_opens_its_window(setup):
     assert out["completed"], out.get("stopped")
     windows = out["screen"]["tool_windows"]
     assert windows and "height" in windows[0]["fields"], windows
+
+
+def test_sketch_with_a_fillet_selected_asks_for_a_face(setup):
+    """A Fillet round an extruded circle selected, then Sketch: a click
+    on one of the part's faces is asked for, the boss's old sketch is
+    not reopened."""
+    win, ex = setup
+    run = lambda steps: ex.execute(          # noqa: E731
+        "mouse_script", {"speed": 0, "picture": False, "steps": steps})
+    out = run([
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"},
+        {"do": "press", "button": "circle"},
+        {"do": "click", "in": "sketch", "at": [0, 0]},
+        {"do": "click", "in": "sketch", "at": [40, 0]},
+        {"do": "tab", "name": "Features"},
+        {"do": "press", "button": "linear_extrude"},
+        {"do": "type", "field": "height", "text": "10"}, {"do": "ok"},
+        {"do": "view", "name": "Isometric"},
+        {"do": "press", "button": "fillet"},
+        {"do": "click", "in": "3d", "world": [0, -40, 10]},
+        {"do": "type", "field": "radius", "text": "2"},
+        {"do": "ok"}])
+    assert out["completed"], out.get("stopped")
+    assert any(n.type == "fillet" for n in win.model.root.walk())
+    out = run([{"do": "tab", "name": "Sketch"},
+               {"do": "press", "button": "create_sketch"}])
+    assert not out["screen"]["sketch_mode"], out["screen"]
+    assert win.view3d._pick_cb is not None      # a face click is asked
