@@ -800,8 +800,10 @@ class Ribbon(QWidget):
         self.stack = QStackedWidget(self)
         self.order = tab_order(self.fusion)
         for key, fusion_title, sw_title, panels in self.order:
+            # "&" is Qt's shortcut mark: "Primitives & code" read
+            # "Primitives _code"
             self.tabs.addTab(language.tr(fusion_title if self.fusion
-                                         else sw_title))
+                                         else sw_title).replace("&", "&&"))
             self.stack.addWidget(self._page(panels))
 
         tab_row = QHBoxLayout()

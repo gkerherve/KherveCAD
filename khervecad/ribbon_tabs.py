@@ -113,7 +113,8 @@ def menu(ribbon, parent=None):
     keys = hidden()
     for key, fusion_title, sw_title, _panels in ribbon.order:
         title = language.tr(fusion_title if ribbon.fusion else sw_title)
-        act = m.addAction(title.title() if ribbon.fusion else title)
+        act = m.addAction((title.title() if ribbon.fusion else title
+                           ).replace("&", "&&"))
         act.setCheckable(True)
         act.setChecked(key not in keys)
         act.setEnabled(key not in ALWAYS)

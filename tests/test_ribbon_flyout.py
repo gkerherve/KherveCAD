@@ -106,6 +106,9 @@ def test_features_has_one_primitives_flyout(setup):
 def test_primitives_and_code_tab_names_every_family(setup):
     win, ex = setup
     _run(ex, [{"do": "tab", "name": "Primitives & code"}])
+    rb = win.ribbon
+    at = [t[0] for t in rb.order].index("openscad")
+    assert rb.tabs.tabText(at) == "Primitives && code"   # no "_c"
     names = {h: _flyout(win, h).text().replace("\n", " ").replace("&&", "&")
              for h in ("primitives", "scad_features", "logic", "scad_ops",
                        "shapes2d")}
