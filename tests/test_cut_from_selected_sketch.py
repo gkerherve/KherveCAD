@@ -1,0 +1,77 @@
+# KherveCAD — GPL-3.0-or-later
+"""An Extruded Cut started with a face sketch's shape selected opens the
+Extrude window (depth, Through All...), as leaving the sketch does; it
+made a 10 mm cut with no window. A sketch pattern counts one shape per
+copy, so a hex and four patterned slots are not "overlapping shapes"
+(2026-12-12, the hex quad plate's top pockets by mouse)."""
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("KHERVECAD_DISABLE_ENGINE", "1")
+
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def setup(app, monkeypatch):
+    from khervecad import sketch_choice, toolbar_style
+    from khervecad.mainwindow import MainWindow
+    from khervecad.mcp_tools import McpToolExecutor
+    monkeypatch.setattr(sketch_choice, "ask_hook", None)
+    win = MainWindow()
+    win.resize(1600, 960)
+    toolbar_style.apply(win, "SolidWorks", remember=False)
+    win.show()
+    QTest.qWait(200)
+    yield win, McpToolExecutor(win)
+    win._dirty = False
+    win.close()
+
+
+def test_a_selected_face_sketch_cut_opens_its_window(setup):
+    win, ex = setup
+    run = lambda steps: ex.execute(          # noqa: E731
+        "mouse_script", {"speed": 0, "picture": False, "steps": steps})
+    out = run([
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"},
+        {"do": "press", "button": "rect"},
+        {"do": "click", "in": "sketch", "at": [-80, -80]},
+        {"do": "click", "in": "sketch", "at": [80, 80]},
+        {"do": "tab", "name": "Features"},
+        {"do": "press", "button": "linear_extrude"},
+        {"do": "type", "field": "height", "text": "30"}, {"do": "ok"},
+        {"do": "view", "name": "Top"},
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "world": [-60, -60, 30]},
+        {"do": "press", "button": "circle"},
+        {"do": "click", "in": "sketch", "at": [0, 0]},
+        {"do": "click", "in": "sketch", "at": [12, 0]},
+        {"do": "press", "button": "slot"},
+        {"do": "click", "in": "sketch", "at": [40, 0]},
+        {"do": "click", "in": "sketch", "at": [60, 0]},
+        {"do": "click", "in": "sketch", "at": [60, 6]},
+        {"do": "press", "button": "sk_cpattern"},
+        {"do": "type", "field": "count", "text": "4"},
+        {"do": "ok"},
+        {"do": "press", "button": "create_sketch"}])
+    assert out["completed"], out.get("stopped")
+    before = sum(n.type == "difference" for n in win.model.root.walk())
+    out = run([{"do": "tree", "name": "Circle 1"},
+               {"do": "tab", "name": "Features"},
+               {"do": "press", "button": "extruded_cut"}])
+    assert out["completed"], out.get("stopped")
+    windows = out["screen"]["tool_windows"]
+    assert windows and "height" in windows[0]["fields"], windows
+    assert sum(n.type == "difference"
+               for n in win.model.root.walk()) == before + 1

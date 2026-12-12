@@ -513,6 +513,25 @@ def _closes_with_model_edges(window, group, kind):
     return bool(started)
 
 
+def _copies(node):
+    """How many shapes *node* draws: a sketch pattern (a for loop round
+    a slot) one per instance — four slots made five regions with the hex
+    and read as overlapping (2026-12-12, the hex quad plate)."""
+    sp = node.params.get("sketch_pattern") if node.type == "for_loop" \
+        else None
+    if not sp:
+        return 1
+    try:
+        n = int(sp.get("count", 1)) if sp.get("kind") == "sk_cpattern" \
+            else int(sp.get("count1", 1)) * (
+                int(sp.get("count2", 1)) if sp.get("dir2") else 1)
+    except (TypeError, ValueError):
+        n = 1
+    inner = sum(_copies(c) for c in node.children[0].children) \
+        if node.children and node.children[0].children else 1
+    return max(1, n) * max(1, inner)
+
+
 def _ask_overlapping_regions(window, group, kind):
     """Shapes that overlap cut the sketch into MORE regions than there
     are shapes (2026-12-07, the hex quad plate by mouse: a Ø150 with four
@@ -526,7 +545,8 @@ def _ask_overlapping_regions(window, group, kind):
     if len(shapes) < 2:
         return False
     try:
-        if len(sketch_regions.faces(shapes)) <= len(shapes):
+        if len(sketch_regions.faces(shapes)) <= sum(
+                _copies(s) for s in shapes):
             return False
     except Exception:
         return False
@@ -640,7 +660,10 @@ def start(window, kind, choice=None):
         if group is not None and part is not None and _shapes(group) \
                 and not any(sketch_regions.used(s) for s in _shapes(group)):
             group.params[KEY] = kind
-            return apply(window.model, group, part, kind)
+            # as leaving the sketch: its window (depth, Through All...) —
+            # apply() alone made a 10 mm cut with no window to change it
+            # (2026-12-12, the hex quad plate's pockets by mouse)
+            return finish(window, group)
     # (an Extruded Cut keeps its window: depth, Through All...)
     plane = _plane_sketch(window, nodes) if kind != "extruded_cut" \
         else None
