@@ -352,7 +352,13 @@ def _groups(window):
         sketches = pick.get("sketches") or []
         items = sorted(pick["items"], key=lambda it: tie_rank(
             sketches[it[0]], it[0]) if it[0] < len(sketches) else (2,))
-        groups += [(("region", ci, k), tris)
+        from .sketch_regions import _is_free
+        # a region of a sketch a feature already used is marked: on the
+        # part face it lies on, the FACE wins (the top face of the hex
+        # plate gave the first cut's leftover area, 2026-12-12)
+        groups += [(("region", ci, k) + (
+            () if ci >= len(sketches) or _is_free(sketches[ci])
+            else ("used",)), tris)
                    for ci, k, _w, _at, _n, tris in items]
     if st["faces"]:
         groups += [(("part", node), tris) for node, tris in pick["parts"]]

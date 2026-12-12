@@ -1164,7 +1164,8 @@ class View3D(QWidget):
                     best = None
                     start2 = 0
                     for k, ts in groups:
-                        if isinstance(k, tuple) and k and k[0] == "region":
+                        if isinstance(k, tuple) and k and k[0] == "region" \
+                                and k[3:4] != ("used",):
                             if self._edge_on_slab(ts, eye, forward):
                                 start2 += len(ts)
                                 continue
@@ -1178,6 +1179,20 @@ class View3D(QWidget):
                     if best is not None:
                         _d, owner, key, index, point = best
                         start = self._group_start(groups, key)
+        if index is not None and isinstance(key, tuple) and \
+                len(key) > 3 and key[0] == "region" and key[3] == "used":
+            # a used sketch's region lying on a part face: the face
+            depth0 = projector(point)[2]
+            start2 = 0
+            for k, ts in groups:
+                if isinstance(k, tuple) and k and k[0] == "part":
+                    i2, p2 = anchors.pick(ts, projector, x, y)
+                    if i2 is not None and \
+                            projector(p2)[2] <= depth0 + self.REGION_BIAS:
+                        owner, key, index, point = ts, k, start2 + i2, p2
+                        start = start2
+                        break
+                start2 += len(ts)
         if index is not None and owner is not None and groups:
             # two flat slabs tying in depth (sketches on crossing planes
             # meeting at the click, the part's own section under both):

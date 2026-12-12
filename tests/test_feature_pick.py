@@ -309,3 +309,45 @@ def test_boss_on_a_face_keeps_arrow_window_and_smart_dimension(win):
     assert any(d[0] is ext and d[1] == "height" and d[2] == "14"
                for d in feature_dims.dimensions(win))
     assert "depth_dim" not in win.model.to_scad()
+
+
+def test_a_face_beats_the_leftover_region_of_a_used_cut_sketch(win):
+    """A cut sketch on the top face leaves a region — the face minus the
+    cut — lying on that face. A later Cut clicked on the face sketches
+    on the face; the used sketch's region took the click (2026-12-12,
+    the hex quad plate's top pockets by mouse)."""
+    from khervecad import toolbar_style
+    toolbar_style.apply(win, "SolidWorks", remember=False)
+    win.resize(1600, 960)
+    ex = McpToolExecutor(win)
+    out = ex.execute("mouse_script", {"speed": 0, "picture": False,
+                                      "steps": [
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"},
+        {"do": "press", "button": "rect"},
+        {"do": "click", "in": "sketch", "at": [60, 0]},
+        {"do": "click", "in": "sketch", "at": [100, 30]},
+        {"do": "tab", "name": "Features"},
+        {"do": "press", "button": "linear_extrude"},
+        {"do": "type", "field": "height", "text": "20"}, {"do": "ok"},
+        {"do": "view", "name": "Top"},
+        {"do": "press", "button": "extruded_cut"},
+        {"do": "click", "in": "3d", "world": [70, 10, 20]},
+        {"do": "tab", "name": "Sketch"}, {"do": "press", "button": "circle"},
+        {"do": "click", "in": "sketch", "at": [115, 40]},
+        {"do": "click", "in": "sketch", "at": [115, 25]},
+        {"do": "values", "list": ["112"]},
+        {"do": "press", "button": "con_dimension"},
+        {"do": "click", "in": "sketch", "at": [0, 0]},
+        {"do": "click", "in": "sketch", "at": [115, 40]},
+        {"do": "click", "in": "sketch", "at": [60, 55]},
+        {"do": "key", "key": "Escape", "in": "sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "choose", "field": "extent", "text": "Through All"},
+        {"do": "ok"}, {"do": "tab", "name": "Features"},
+        {"do": "press", "button": "extruded_cut"},
+        {"do": "click", "in": "3d", "world": [70, 10, 20]}]})
+    assert out["completed"], out.get("stopped")
+    assert out["screen"]["sketch_mode"], out["screen"]["tool_windows"]
+    assert not out["screen"]["tool_windows"]      # no region pick window
