@@ -75,3 +75,38 @@ def test_a_selected_face_sketch_cut_opens_its_window(setup):
     assert windows and "height" in windows[0]["fields"], windows
     assert sum(n.type == "difference"
                for n in win.model.root.walk()) == before + 1
+
+
+def test_drag_extrude_on_a_made_cut_opens_its_window(setup):
+    """Drag extrude, then a click on a cut made earlier: its Extrude
+    window opens, so Through All - Both is chosen by mouse (the slot
+    mount's bore was cut only below its sketch)."""
+    win, ex = setup
+    run = lambda steps: ex.execute(          # noqa: E731
+        "mouse_script", {"speed": 0, "picture": False, "steps": steps})
+    out = run([
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"},
+        {"do": "press", "button": "rect"},
+        {"do": "click", "in": "sketch", "at": [-40, -40]},
+        {"do": "click", "in": "sketch", "at": [40, 40]},
+        {"do": "tab", "name": "Features"},
+        {"do": "press", "button": "linear_extrude"},
+        {"do": "type", "field": "height", "text": "20"}, {"do": "ok"},
+        {"do": "view", "name": "Top"},
+        {"do": "press", "button": "extruded_cut"},
+        {"do": "click", "in": "3d", "world": [-30, -30, 20]},
+        {"do": "press", "button": "circle"},
+        {"do": "click", "in": "sketch", "at": [0, 0]},
+        {"do": "click", "in": "sketch", "at": [10, 0]},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "type", "field": "height", "text": "5"}, {"do": "ok"}])
+    assert out["completed"], out.get("stopped")
+    out = run([{"do": "press", "button": "stop_select"},
+               {"do": "tab", "name": "Features"},
+               {"do": "press", "button": "drag_extrude"},
+               {"do": "click", "in": "3d", "world": [0, 8, 20]}])
+    assert out["completed"], out.get("stopped")
+    windows = out["screen"]["tool_windows"]
+    assert windows and "height" in windows[0]["fields"], windows

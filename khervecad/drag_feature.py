@@ -356,7 +356,10 @@ def pick(window, op="linear_extrude"):
         ext = _extrude_above(node)
         if ext is not None:
             window.builder.active_tree().select_nodes([ext])
-            start(window, ext)
+            # asked for by the button: its window too (Edit Feature —
+            # 2026-12-12, the slot mount's cut needed Through All - Both
+            # and only Properties could say it)
+            start(window, ext, panel=True)
         else:
             start(window, _new_extrude(window, node, op), created=True)
 
@@ -389,7 +392,7 @@ def action(window):
     act.setData("drag_extrude")
     toolbars.remember_glyph(act, "mdi.arrow-expand-up", "extrude")
     tooltips.apply(act, "drag_extrude")
-    act.triggered.connect(lambda _=False: start(window))
+    act.triggered.connect(lambda _=False: start(window, panel=True))
     window._drag_feature_act = act
     return act
 
