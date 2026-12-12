@@ -304,3 +304,22 @@ def test_horizontal_takes_a_line_or_two_points(win):
     tool.click(*_screen(tool, (40, 6, 0)))
     assert not win.view3d._flash_text
     assert any(r["kind"] == "horizontal" for r in g.params["constraints"])
+
+
+def test_coincident_ties_two_ends_a_hair_apart_in_3d(win):
+    """The candlestick's joints: two ends 0.05 mm apart — the second
+    click found the first pick again ("That is the first pick")."""
+    from khervecad import constrain3d
+    g, line = _setup(win)
+    other = win.model.add_node("line", dict(x1=40.05, y1=6, x2=40, y2=30,
+                                            width=0.2), parent=g)
+    QTest.qWait(50)
+    constrain3d.start(win, "con_coincident")
+    tool = win.view3d.edit_tool
+    x, y = _screen(tool, (40.02, 6, 0))
+    tool.click(x, y)
+    tool.click(x, y)
+    rows = [r for r in g.params.get("constraints") or []
+            if r["kind"] == "coincident"]
+    assert rows, win.statusBar().currentMessage()
+    assert line.params["x2"] == pytest.approx(other.params["x1"], abs=1e-6)

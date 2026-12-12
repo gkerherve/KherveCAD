@@ -224,7 +224,7 @@ def test_a_sketched_sphere_weighs_like_a_true_sphere(setup):
     w, ex = setup
     _sphere_by_mouse(ex)
     part = next(n for n in w.model.root.children if n.type == "component")
-    out = ex.execute("mass_properties", {"node_id": part.id,
+    out = ex.execute("mass_properties", {"node_ids": [part.id],
                                          "density_kg_m3": 1000})
     true = 4.0 / 3.0 * math.pi * 20.0 ** 3        # arc from y 10 to 50
     vol = out.get("volume_mm3") or out.get("volume")

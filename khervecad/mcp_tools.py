@@ -69,6 +69,29 @@ class ToolError(Exception):
     """A tool failed for a reason the client should read and act on."""
 
 
+def _unknown_arguments(name, tool_input):
+    """A sentence naming the arguments *name* does not take (and the one
+    meant), or "". A misspelt argument was silently ignored: mass_properties
+    {node_id: 99} weighed the whole part instead of node 99 (2026-12-12)."""
+    import difflib
+    from . import mcp_schema
+    schema = next((t["input_schema"] for t in mcp_schema.TOOLS
+                   if t["name"] == name), None)
+    if schema is None:
+        return ""
+    known = list((schema.get("properties") or {}).keys())
+    bad = [k for k in tool_input if k not in known]
+    if not bad:
+        return ""
+    parts = []
+    for k in bad:
+        near = difflib.get_close_matches(k, known, n=1, cutoff=0.6)
+        parts.append("'%s'%s" % (k, " (did you mean '%s'?)" % near[0]
+                                 if near else ""))
+    return ("%s does not take %s. Its arguments: %s." % (
+        name, ", ".join(parts), ", ".join(sorted(known)) or "none"))
+
+
 class McpToolExecutor:
     """Executes one named tool against a `MainWindow`."""
 
@@ -86,6 +109,9 @@ class McpToolExecutor:
         handler = getattr(self, f"_t_{name}", None)
         if handler is None:
             return {"error": f"Unknown tool: {name}"}
+        stray = _unknown_arguments(name, tool_input or {})
+        if stray:
+            return {"error": stray}
         try:
             return handler(tool_input or {})
         except ToolError as exc:

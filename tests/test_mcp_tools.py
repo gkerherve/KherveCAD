@@ -857,3 +857,13 @@ def test_build_creature_sends_lists_and_removes(ex, tmp_path):
     assert call(ex, "list_planetcraft_creatures",
                 path=str(tmp_path))["creatures"] == []
     assert "error" in ex.execute("build_creature", {"preset": "Unicorn"})
+
+
+def test_an_argument_the_tool_does_not_have_is_refused(ex):
+    """mass_properties {node_id: 99} (the tool takes node_ids) weighed the
+    WHOLE part and said nothing (2026-12-12): an unknown argument is an
+    error naming the right one."""
+    ex.execute("apply_code", {"code": "cube(10);", "mode": "replace"})
+    out = ex.execute("mass_properties", {"node_id": 5})
+    assert "error" in out and "node_ids" in out["error"]
+    assert "error" not in ex.execute("mass_properties", {})

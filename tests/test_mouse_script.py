@@ -8,6 +8,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("KHERVECAD_DISABLE_ENGINE", "1")
 
+from PyQt5.QtCore import QRectF
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication
 
@@ -59,7 +60,8 @@ def test_a_dimensioned_boss_is_built_by_clicks(setup):
     out = ex.execute("mouse_script", {"steps": BOSS, "speed": 0})
     assert out["completed"], out.get("stopped")
     assert out["ran"] == len(BOSS)
-    notes = [n for r in out["steps"] for n in r.get("notes", [])]
+    notes = [n for r in out["steps"] for n in r.get("notes", [])
+             if n.startswith("typed")]
     assert notes == ["typed 88", "typed 50"]
     volume = ex.execute("mass_properties", {})["volume_mm3"]
     assert volume == pytest.approx(88 * 50 * 18, rel=1e-6)
@@ -417,3 +419,32 @@ def test_type_takes_value_as_well_as_text(setup):
     assert done["completed"], done.get("stopped")
     assert ex.execute("mass_properties", {})["volume_mm3"] == \
         pytest.approx(88 * 50 * 30, rel=1e-6)
+
+
+def test_frame_takes_corners_and_says_what_it_framed(setup):
+    """{frame, rect: [-8, -9, 8, 5]} meant corners and framed another
+    box without a word (2026-12-12): `box` takes two corners, a rect of
+    no size is refused, and the framed area is reported."""
+    _win, ex = setup
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "frame", "box": [-8, -9, 8, 5]}]})
+    assert out["completed"], out.get("stopped")
+    assert "x -8 to 8, y -9 to 5" in " ".join(out["steps"][0]["notes"])
+    bad = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "frame", "rect": [5, 5, -3, 4]}]})
+    assert not bad["completed"] and "box" in bad["steps"][0]["error"]
+
+
+def test_fit_fits_the_sketch_when_the_sketch_is_on_screen(setup):
+    """In a plane sketch `fit` zoomed the hidden 3D view: the sketch on
+    screen is the one fitted."""
+    win, ex = setup
+    ex.execute("mouse_script", {"speed": 0, "steps": BOSS[:7]})
+    if not (win.view2d.isVisible() and not win.view3d.isVisible()):
+        pytest.skip("this layout shows both views")
+    win.view2d.frame_rect(QRectF(-20000, -20000, 40000, 40000))
+    before = win.view2d.transform().m11()
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [{"do": "fit"}]})
+    assert out["completed"]
+    assert win.view2d.transform().m11() != pytest.approx(before)
+    assert "sketch" in " ".join(out["steps"][0].get("notes", []))

@@ -35,7 +35,7 @@ import tempfile
 import wave
 
 from PyQt5.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt
-from PyQt5.QtGui import (QColor, QFont, QImage, QMouseEvent, QPainter,
+from PyQt5.QtGui import (QColor, QFont, QImage, QLinearGradient, QMouseEvent, QPainter,
                          QPainterPath, QPen)
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import (QAction, QApplication, QInputDialog, QTabBar,
@@ -46,6 +46,14 @@ VOICE = "Jamie (Premium)"
 RATE = 165                 # words a minute
 SAMPLE_RATE = 22050
 CAPTION_FONT = 22
+#: the whole-window film (chrome): desktop margin, title bar, and a band
+#: of desktop below the window that holds the captions (px)
+#: how every film opens (the user, 2026-12-12: mention SolidWorks)
+BRAND = "kCAD"
+BRAND_SUB = "the SolidWorks-like CAD app"
+CHROME_MARGIN = 24
+TITLE_BAR = 30
+CAPTION_BAND = 96
 GAP_AFTER_LINE = 0.35      # seconds of quiet after each spoken line
 
 
@@ -143,8 +151,12 @@ class Recorder:
 
     def __init__(self, win, out_path, fps=FPS, voice=VOICE, rate=RATE,
                  burn_captions=True, side=None, side_width=None,
-                 crop=True):
+                 crop=True, chrome=True):
         self.win = win
+        # the WHOLE window as on a desktop: a margin of desktop, the macOS
+        # title bar, the status bar left clear — captions go in the margin
+        # below instead of over the app (the user, 2026-12-12)
+        self.chrome = bool(chrome) and side is None
         # the part's 2D drawing kept beside the window for the whole film
         # (the user: "the 2D drawing needs to be present")
         self.side = QImage(side) if isinstance(side, str) else side
@@ -176,6 +188,10 @@ class Recorder:
             self.side_w = side_width or int(self.win_h * 0.75)
             self.side_w -= self.side_w % 2
         size = (self.win_w + self.side_w, self.win_h)
+        if self.chrome:
+            size = (self.win_w + 2 * CHROME_MARGIN,
+                    self.win_h + TITLE_BAR + 2 * CHROME_MARGIN
+                    + CAPTION_BAND)
         self.w, self.h = size
         exe = ffmpeg()
         if exe is None:
@@ -220,7 +236,8 @@ class Recorder:
     def _compose(self):
         if self._base is None:
             self.grab()
-        img = QImage(self.w, self.h, QImage.Format_ARGB32)
+        size = (self.win_w, self.win_h) if self.chrome else (self.w, self.h)
+        img = QImage(size[0], size[1], QImage.Format_ARGB32)
         img.fill(QColor(236, 238, 242))
         p = QPainter(img)
         p.setRenderHint(QPainter.Antialiasing)
@@ -255,10 +272,48 @@ class Recorder:
             p.setPen(QColor("white"))
             p.drawText(box, int(Qt.AlignCenter), "⌨  " + text)
         self._paint_pointer(p)
+        if self.chrome:
+            p.end()
+            img = self._desktop(img)
+            p = QPainter(img)
+            p.setRenderHint(QPainter.Antialiasing)
         if self.burn and self.caption and self.t <= self.caption_until:
             self._paint_caption(p, self.caption)
         if self.chapter:
             self._paint_chapter(p, self.chapter)
+        p.end()
+        return img
+
+    def _desktop(self, window):
+        """*window* on a strip of desktop under a macOS title bar."""
+        img = QImage(self.w, self.h, QImage.Format_ARGB32)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.Antialiasing)
+        g = QLinearGradient(0, 0, self.w, self.h)
+        g.setColorAt(0, QColor(120, 124, 130))
+        g.setColorAt(1, QColor(84, 88, 94))
+        p.fillRect(0, 0, self.w, self.h, g)
+        x, y = CHROME_MARGIN, CHROME_MARGIN
+        frame = QRectF(x, y, self.win_w, self.win_h + TITLE_BAR)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(0, 0, 0, 70))                 # shadow
+        p.drawRoundedRect(frame.adjusted(-2, 2, 2, 6), 11, 11)
+        p.setBrush(QColor(232, 232, 236))
+        p.drawRoundedRect(frame, 10, 10)
+        p.drawRect(QRectF(x, y + TITLE_BAR - 10, self.win_w, 10))
+        for i, c in enumerate((QColor(255, 95, 87), QColor(254, 188, 46),
+                               QColor(40, 200, 64))):
+            p.setBrush(c)
+            p.drawEllipse(QPointF(x + 18 + 20 * i, y + TITLE_BAR / 2), 6, 6)
+        f = QFont()
+        f.setPointSize(13)
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor(60, 60, 66))
+        title = self.win.windowTitle() or "kCAD"
+        p.drawText(QRectF(x, y, self.win_w, TITLE_BAR),
+                   int(Qt.AlignCenter), title)
+        p.drawImage(QPointF(x, y + TITLE_BAR), window)
         p.end()
         return img
 
@@ -328,14 +383,20 @@ class Recorder:
 
     def _paint_caption(self, p, text):
         f = QFont()
-        f.setPointSize(CAPTION_FONT)
-        p.setFont(f)
         margin = 60
-        box = QRectF(margin, 0, self.win_w - 2 * margin, 10)
-        bound = p.boundingRect(box, int(Qt.AlignCenter | Qt.TextWordWrap),
-                               text)
+        width = (self.w if self.chrome else self.win_w) - 2 * margin
+        box = QRectF(margin, 0, width, 10)
+        for size in range(CAPTION_FONT, 9, -1):
+            f.setPointSize(size)
+            p.setFont(f)
+            bound = p.boundingRect(box, int(Qt.AlignCenter |
+                                            Qt.TextWordWrap), text)
+            # in the whole-window film the caption keeps to the band of
+            # desktop under the window: it covered the status bar
+            if not self.chrome or bound.height() + 24 <= CAPTION_BAND - 14:
+                break
         r = QRectF(bound).adjusted(-20, -12, 20, 12)
-        r.moveBottom(self.h - 34)
+        r.moveBottom(self.h - (12 if self.chrome else 34))
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(0, 0, 0, 190))
         p.drawRoundedRect(r, 10, 10)
@@ -392,6 +453,12 @@ class Recorder:
     def done_talking(self):
         if self.t < self.voice_until:
             self.wait(self.voice_until - self.t, live=False)
+
+    def brand(self, part="", seconds=3.0):
+        """The opening card: "kCAD — the SolidWorks-like CAD app", and
+        what is built in this film."""
+        sub = BRAND_SUB + (("\n\n" + part) if part else "")
+        self.title(BRAND, sub, seconds)
 
     def title(self, text, sub="", seconds=3.0):
         """A title card."""

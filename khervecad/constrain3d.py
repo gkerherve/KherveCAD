@@ -651,8 +651,10 @@ class Constrain3D:
             return None, True
         return hit, False
 
-    def pick_at(self, x, y):
-        """The entity under the screen point (x, y), or None."""
+    def pick_at(self, x, y, exclude=None):
+        """The entity under the screen point (x, y), or None; *exclude*
+        (node, name) is passed over — the first pick, so a second click
+        on two ends a hair apart takes the OTHER end."""
         if self.kind == "delete":
             return None
         project = self._project()
@@ -667,7 +669,7 @@ class Constrain3D:
         best = None
         for node, name, kind, g in self.entities():
             current = node.parent
-            if kind not in allowed:
+            if kind not in allowed or (node, name) == exclude:
                 continue
             if kind == "point":
                 if name == "m" and self.kind != "dimension":
@@ -867,7 +869,9 @@ class Constrain3D:
     def click(self, x, y):
         if self.kind == "delete":
             return self.delete_at(x, y)
-        hit = self.pick_at(x, y)
+        hit = self.pick_at(x, y, exclude=self.picks[0][:2]
+                           if self.picks and self.kind != "dimension"
+                           else None)
         if self.kind == "dimension":
             return self._dimension_click(hit, x, y)
         if hit is None:

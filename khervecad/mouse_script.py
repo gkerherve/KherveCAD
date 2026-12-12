@@ -40,7 +40,9 @@ A step is ``{"do": ..., ...}``:
 - key      {key}                       Escape, Enter, Delete, a letter…
 - answer   {button}                    how to answer the next question
 - frame    {rect: [x, y, w, h]}        show that part of the 2D sketch
-- fit                                  Zoom to fit, in the 3D view
+           {box: [x0, y0, x1, y1]}     the same by two corners
+- fit                                  Zoom to fit the view on screen
+                                       (the sketch while it is shown)
            {in: "top"}                 a flat view's Fit (rescale) button
 - views    {four: true}                the four views on (false: off)
 - wheel    {in, world | px, notches}   zoom there (+ in, − out)
@@ -958,8 +960,21 @@ class Player:
         elif do == "key":
             self._key(step, mods)
         elif do == "frame":
-            x, y, w, h = (float(c) for c in step["rect"])
+            # rect = [x, y, width, height]; box = two corners. Corners given
+            # as a rect framed another area without a word (2026-12-12)
+            if step.get("box") is not None:
+                x0, y0, x1, y1 = (float(c) for c in step["box"])
+                x, y = min(x0, x1), min(y0, y1)
+                w, h = abs(x1 - x0), abs(y1 - y0)
+            else:
+                x, y, w, h = (float(c) for c in step["rect"])
+            if w <= 0 or h <= 0:
+                raise ScriptError("frame needs a width and height above 0: "
+                                  "rect is [x, y, width, height] — for two "
+                                  "corners use box [x0, y0, x1, y1]")
             self.win.view2d.frame_rect(QRectF(x, y, w, h))
+            self.notes.append("framed x %g to %g, y %g to %g"
+                              % (x, x + w, y, y + h))
             self.wait(PAUSE)
         elif do == "views":
             from . import quadview
@@ -979,6 +994,13 @@ class Player:
             self._zoom(step, mods)
         elif do == "fit" and self.pane(step.get("in")) is not None:
             self.click(self.pane(step.get("in")).fit_button)
+            self.wait(PAUSE)
+        elif do == "fit" and self.win.view2d.isVisible() and \
+                not self.win.view3d.isVisible():
+            # the 2D sketch is what is on screen: fit THAT (it fitted the
+            # hidden 3D view, 2026-12-12)
+            self.win.view2d.fit_content()
+            self.notes.append("fitted the sketch")
             self.wait(PAUSE)
         elif do == "fit":
             bar = getattr(self.win.view3d, "nav_bar", None)
