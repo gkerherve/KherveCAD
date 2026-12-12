@@ -2076,7 +2076,13 @@ TOOLS = [
             "chained on the far edge; ear true = Edge Flange with an edited "
             "profile, a strip of width centred `center` mm along the edge "
             "with a full round end, hole_diameter = the hole at its "
-            "centre), hem (panel, edge, length, flip), "
+            "centre; position \"outside\" = Bend Outside: the bend starts "
+            "ON the edge, the flange's inside face bend_radius beyond it — "
+            "default \"inside\", flush with the edge; profile [[x, y], ...] "
+            "= Edit Flange Profile: the flange's own outline, x along the "
+            "edge from its start, y away from where the bend ends, cut at y "
+            "= 0; its edge k is the flange's edge k + 1, so a flange on it "
+            "goes on that edge), hem (panel, edge, length, flip), "
             "path_flange (panel, edge, segments [[length, angle], ...]), fold "
             "(line [[x1,y1],[x2,y2]] across the base, angle — the outline "
             "is the flat blank), perforate (diameter, pitch, margin, "
@@ -2165,6 +2171,10 @@ TOOLS = [
             "index": {"type": "integer", "minimum": 0},
             "u": {"type": "number"}, "v": {"type": "number"},
             "ear": {"type": "boolean"},
+            "position": {"type": "string", "enum": ["inside", "outside"]},
+            "profile": {"type": "array", "items": {
+                "type": "array", "items": {"type": "number"},
+                "minItems": 2, "maxItems": 2}},
             "features": {"type": "array", "items": {
                 "type": "object", "properties": {
                     "kind": {"type": "string", "enum": [
@@ -4399,8 +4409,13 @@ TOOLS = [
             "remove: true + row — a fillet's + picks more edges on the "
             "model); tree {node_id | name} (+ double, right, "
             "ctrl); key {key: Escape|Enter|Delete|a letter, in}; answer "
-            "{button} for the next question box; frame {rect: [x,y,w,h]} "
-            "of the 2D sketch; fit; wait {seconds}. Four views: views "
+            "{button} for the next question box; menu {item} for the "
+            "next right-click menu (tree {name, right: true} opens it; "
+            "e.g. 'Edit Feature'); frame {rect: [x,y,w,h]} "
+            "of the 2D sketch; zoom {world: [x,y,z], times: 4} zooms the "
+            "3D view one wheel notch at a time on that point (negative "
+            "times = out) — use it before clicking a narrow face seen at "
+            "an angle, which otherwise lands on its edge; fit; wait {seconds}. Four views: views "
             "{four: true|false}; click / drag / wheel {in: 'top'|'front'|"
             "'right', world | px} act in that flat view, wheel {in, world "
             "| px, notches} zooms (+ in, - out) in any view, fit {in: "

@@ -62,7 +62,8 @@ from PyQt5.QtGui import QColor, QKeySequence, QMouseEvent, QPainter, QPen
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import (QAbstractButton, QAction, QApplication,
                              QCheckBox, QComboBox, QDialog, QDoubleSpinBox,
-                             QLineEdit, QMessageBox, QPushButton, QSpinBox,
+                             QLineEdit, QMenu, QMessageBox, QPushButton,
+                             QSpinBox,
                              QTabBar, QToolButton, QWidget)
 
 #: the pace a script plays at unless told otherwise: 3 = quick but
@@ -212,6 +213,8 @@ class Player:
         self.win = win
         self.speed = max(0.0, float(speed))
         self.values, self.answers = [], []
+        self.menus = []                 # right-click menu items to pick
+        self._context = False           # the tree's own menu is opening
         self.problems = []
         self.notes, self.errors = [], []
         self._handled = None
@@ -260,6 +263,11 @@ class Player:
         try:
             w = QApplication.activePopupWidget() \
                 or QApplication.activeModalWidget()
+            if isinstance(w, QMenu) and w is not self._handled and \
+                    (self.menus or self._context):
+                self._handled = w
+                self._pick_menu(w)
+                return
             if not isinstance(w, QDialog) or w is self._handled:
                 return
             self._handled = w
@@ -283,6 +291,37 @@ class Player:
             QTest.keyClick(edit, Qt.Key_Return)
         except Exception as exc:                 # never out of a Qt slot
             self.errors.append(f"while answering a box: {exc}")
+
+    def _pick_menu(self, menu):
+        """A right-click menu runs its own loop too: trigger the queued
+        item (searched in its submenus, the start of its text is enough),
+        or close it and say what it offered. Only with a `menu` step
+        queued: a ribbon flyout is a menu the script opens itself."""
+        def items(m):
+            for a in m.actions():
+                if a.menu() is not None:
+                    yield from items(a.menu())
+                elif a.isEnabled() and _plain(a.text()):
+                    yield a
+        found = list(items(menu))
+        if not self.menus:
+            self.notes.append("a menu opened and was closed — queue a "
+                              "`menu` step before the right-click")
+        else:
+            want = _plain(self.menus.pop(0))
+            hit = next((a for a in found if _plain(a.text()) == want),
+                       None) or next((a for a in found if
+                                      _plain(a.text()).startswith(want)),
+                                     None)
+            if hit is not None:
+                self.notes.append("chose " + hit.text().replace("&", ""))
+                menu.close()
+                QTimer.singleShot(0, hit.trigger)
+                return
+            self.problems.append(f"the menu has no item {want!r}")
+        self.notes.append("menu items: " + ", ".join(
+            a.text().replace("&", "") for a in found[:40]))
+        menu.close()
 
     def _answer(self, dialog):
         title = dialog.windowTitle() or type(dialog).__name__
@@ -326,9 +365,15 @@ class Player:
             self.pos = QPoint(int(round(a.x() + (target.x() - a.x()) * e)),
                               int(round(a.y() + (target.y() - a.y()) * e)))
             self._show()
-            if buttons != Qt.NoButton or i == n:
-                local = QPointF(point) if i == n else QPointF(
-                    widget.mapFromGlobal(self.win.mapToGlobal(self.pos)))
+            local = QPointF(point) if i == n else QPointF(
+                widget.mapFromGlobal(self.win.mapToGlobal(self.pos)))
+            # the app hears the mouse ALL the way once it is over the
+            # widget, as a hand moves it: a line being drawn stretches
+            # under the pen on its way to the second click (2026-12-12,
+            # the user), the hover highlights follow; only the end used
+            # to be sent, and the line jumped out at once
+            if buttons != Qt.NoButton or i == n or (
+                    self.speed and widget.rect().contains(local.toPoint())):
                 self._send_move(widget, local, buttons, mods)
             if self.speed:
                 QTest.qWait(20)
@@ -614,7 +659,8 @@ class Player:
     def _entity_point(self, on):
         """The view pixel of a sketch shape's entity AS IT IS NOW:
         {shape: name, entity: 'e2' | 'v0' | 'c' | 'o' | 'p1' | 'l'}. A
-        line or side is clicked at its middle, a circle on its rim at
+        line or side is clicked a third of the way along (its middle is
+        its midpoint), a circle on its rim at
         45 degrees. Coordinates typed beforehand go stale as each
         dimension moves the shape (the cavity's 16.5 missed its edge)."""
         from . import sketch_constraints as sc
@@ -638,8 +684,12 @@ class Player:
             elif kind == "point":
                 x, y = sc._point(node, ent, {})
             elif kind == "line":
+                # a third of the way along, never the middle: the middle
+                # fifth of a line is its MIDPOINT for Smart Dimension, so
+                # "the line" clicked there gave a point (2026-12-12: two
+                # lines meant for an angle became a midpoint distance)
                 a, b = sc._line(node, ent, {})
-                x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+                x, y = a[0] + (b[0] - a[0]) / 3, a[1] + (b[1] - a[1]) / 3
             else:
                 (cx, cy), r = sc._circle(node, ent, {})
                 x, y = cx + r * 0.7071, cy + r * 0.7071
@@ -721,6 +771,36 @@ class Player:
             self.glide(button, button.rect().center())
         bar.actions[key].trigger()
         self.settle()
+        self.wait(PAUSE)
+
+    def _zoom(self, step, mods):
+        """Zoom the 3D view like a hand on the wheel: one notch at a time
+        on a world point (or the view's centre), the pointer kept on that
+        point, `times` notches (negative = out). A narrow face seen at an
+        angle (a tooth's side) is a few pixels wide until zoomed, and a
+        click there lands on its edge (the Round Spacer, 2026-12-12)."""
+        from PyQt5.QtGui import QWheelEvent
+        v3 = self.win.view3d
+        if not v3.isVisible():
+            raise ScriptError("the 3D view is not on screen")
+        times = int(step.get("times", 4))
+        spot = step.get("world")
+        for _ in range(abs(times)):
+            if spot is not None:
+                q = v3._project(*v3._camera(),
+                                tuple(float(c) for c in spot))
+                p = QPoint(int(round(q[0])), int(round(q[1])))
+                if not v3.rect().contains(p):
+                    raise ScriptError(f"{list(spot)} left the 3D view "
+                                      "while zooming")
+            else:
+                p = QPoint(v3.width() // 2, v3.height() // 2)
+            self.glide(v3, p)
+            QApplication.sendEvent(v3, QWheelEvent(
+                QPointF(p), QPointF(v3.mapToGlobal(p)), QPoint(0, 0),
+                QPoint(0, 120 if times > 0 else -120), Qt.NoButton, mods,
+                Qt.NoScrollPhase, False))
+            self.wait(PAUSE / 3)
         self.wait(PAUSE)
 
     def _hidden(self, v3, spot):
@@ -829,6 +909,8 @@ class Player:
             self.values.extend(str(v) for v in step.get("list") or [])
         elif do == "answer":
             self.answers.append(str(step.get("button") or ""))
+        elif do == "menu":
+            self.menus.append(str(step.get("item") or ""))
         elif do == "type":
             self._type(step)
         elif do == "prop":
@@ -893,6 +975,8 @@ class Player:
                 QPoint(0, int(120 * notches)), Qt.NoButton, mods,
                 Qt.NoScrollPhase, False))
             self.wait(PAUSE)
+        elif do == "zoom":
+            self._zoom(step, mods)
         elif do == "fit" and self.pane(step.get("in")) is not None:
             self.click(self.pane(step.get("in")).fit_button)
             self.wait(PAUSE)
@@ -1071,13 +1155,26 @@ class Player:
             raise ScriptError("no such row in the tree")
         tree.scrollToItem(item)
         rect = tree.visualItemRect(item)
-        self.click(tree.viewport(),
-                   QPoint(rect.left() + 30, rect.center().y()),
+        at = QPoint(rect.left() + 30, rect.center().y())
+        self.click(tree.viewport(), at,
                    double=bool(step.get("double")),
                    button=Qt.RightButton if step.get("right")
                    else Qt.LeftButton,
                    mods=Qt.ControlModifier if step.get("ctrl")
                    else Qt.NoModifier)
+        if step.get("right"):
+            # a real right click is followed by Qt's context-menu event;
+            # QTest's is not, so no menu ever opened
+            from PyQt5.QtGui import QContextMenuEvent
+            vp = tree.viewport()
+            self._handled = None
+            self._context = True
+            try:
+                QApplication.sendEvent(vp, QContextMenuEvent(
+                    QContextMenuEvent.Mouse, at, vp.mapToGlobal(at)))
+            finally:
+                self._context = False
+            self.wait(PAUSE)
 
     def _key(self, step, mods):
         name = str(step.get("key") or "")

@@ -12,6 +12,21 @@ from . import fillet_pick, language
 BOXES = ("side1", "centre", "side2")
 
 
+def face_name(row, model=None):
+    """'Face facing +Z at z = 20 mm': which way the face looks and where
+    its plane is, so the boxes say which face each one holds."""
+    from . import units
+    n = [float(v) for v in row[3:6]]
+    k = max(range(3), key=lambda i: abs(n[i]))
+    axis = "XYZ"[k]
+    unit = units.symbol(model.unit) if model is not None else "mm"
+    if abs(abs(n[k]) - 1) < 1e-3:
+        sign = "+" if n[k] > 0 else "-"
+        return (f"Face facing {sign}{axis} at {axis.lower()} = "
+                f"{float(row[k]):g} {unit}")
+    return "Face at (" + ", ".join(f"{float(v):g}" for v in row[:3]) + ")"
+
+
 def _panel(window):
     return getattr(window, "_full_round_panel", None)
 
@@ -29,7 +44,8 @@ def start(window, node) -> bool:
     old = _panel(window)
     if old is not None:
         old.hide()
-    state = {"done": False, "rows": [None, None, None]}
+    state = {"done": False, "rows": [None, None, None],
+             "names": [None, None, None]}
 
     def finish(keep):
         if state["done"]:
@@ -51,9 +67,20 @@ def start(window, node) -> bool:
                       on_cancel=lambda: finish(False))
     panel.hint(tr("Click a side face, then the centre face, then the "
                   "other side face. Nothing clicked = the top face."))
-    panel.selection("side1", tr("Side face set 1"))
-    panel.selection("centre", tr("Centre face set"))
-    panel.selection("side2", tr("Side face set 2"))
+    def clear(key):
+        """A click on a box empties it: the next face clicked goes
+        there (2026-12-12, the user: a wrong pick could not be seen or
+        taken back)."""
+        i = BOXES.index(key)
+        state["rows"][i] = None
+        state["names"][i] = None
+        write()
+        refresh()
+        arm()
+
+    panel.selection("side1", tr("Side face set 1"), on_activate=clear)
+    panel.selection("centre", tr("Centre face set"), on_activate=clear)
+    panel.selection("side2", tr("Side face set 2"), on_activate=clear)
     panel.finish()
     window._full_round_panel = panel
 
@@ -70,13 +97,13 @@ def start(window, node) -> bool:
         model.set_param(node, "pick", [list(r) for r in pick])
 
     def refresh():
-        for key, row in zip(BOXES, state["rows"]):
-            panel.boxes[key].set_text(tr("Face") if row else
-                                      tr("— click a face"))
+        for key, row, name in zip(BOXES, state["rows"], state["names"]):
+            panel.boxes[key].set_text(
+                tr("{name} — click the box to pick again").format(
+                    name=name) if row else tr("— click a face"))
         empty = [k for k, r in zip(BOXES, state["rows"]) if not r]
-        if empty:
-            panel.boxes[empty[0]].set_active(True) if hasattr(
-                panel.boxes[empty[0]], "set_active") else None
+        for k in BOXES:
+            panel.boxes[k].set_active(bool(empty) and k == empty[0])
 
     def on_pick(desc, _key):
         if desc is None:
@@ -93,6 +120,7 @@ def start(window, node) -> bool:
                 rows[:] = [None, None, None]
                 i = 0
             rows[i] = [round(float(v), 4) for v in row[:3]]
+            state["names"][i] = face_name(row, model)
             write()
             refresh()
         arm()

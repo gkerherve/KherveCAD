@@ -37,6 +37,14 @@ from . import bakedkit
 #: about 72° from flat)
 SIDE_NZ = 0.3
 MAX_ANGLE = 45.0
+#: no vertex moves more than this many times its own draft offset (a
+#: box corner needs sqrt 2, a facet of a 16-sided cylinder 1.02)
+MAX_STRETCH = 3.0
+#: a picked face grows over side facets turning less than this (a round
+#: wall is one face)
+SMOOTH_DEG = 20.0
+#: set while the Draft window picks faces (draft_pick)
+PICKING = "draft_picking"
 _DEFAULTS = {"angle": 3.0, "neutral": "bottom", "pick": []}
 
 
@@ -74,6 +82,34 @@ def _coplanar_region(tris, normals, seed_i):
     return region
 
 
+def _smooth_region(tris, normals, seed_i, side):
+    """The whole ROUND face *seed_i* lies on: side triangles joined to it
+    across an edge whose normals turn less than `SMOOTH_DEG` — a click on
+    a hole's wall drafts the whole wall, as in SolidWorks (a facet at a
+    time it took one click per facet; the Round Spacer, 2026-12-12)."""
+    cos = math.cos(math.radians(SMOOTH_DEG))
+    edges = {}
+    for i in side:
+        ks = [_key(p) for p in tris[i][:3]]
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            edges.setdefault(frozenset((ks[a], ks[b])), []).append(i)
+    by_tri = {}
+    for e, owners in edges.items():
+        for i in owners:
+            by_tri.setdefault(i, []).append(e)
+    region, frontier = {seed_i}, [seed_i]
+    while frontier:
+        i = frontier.pop()
+        for e in by_tri.get(i, ()):
+            for j in edges[e]:
+                if j in region:
+                    continue
+                if sum(normals[i][k] * normals[j][k] for k in range(3)) > cos:
+                    region.add(j)
+                    frontier.append(j)
+    return region
+
+
 def _nearest(tris, pt):
     best, bi = None, None
     for i, t in enumerate(tris):
@@ -97,6 +133,7 @@ def draft_tris(tris, angle, neutral="bottom", picks=()):
             i = _nearest(tris, pt)
             if i is not None and i in side:
                 chosen |= _coplanar_region(tris, normals, i)
+                chosen |= _smooth_region(tris, normals, i, side)
         drafted = chosen & side
     else:
         drafted = side
@@ -140,6 +177,15 @@ def draft_tris(tris, angle, neutral="bottom", picks=()):
         else:                                  # one direction only
             k = a11 + a22
             dx, dy = (b1 / k, b2 / k) if k > 1e-12 else (0.0, 0.0)
+        if math.hypot(dx, dy) > MAX_STRETCH * abs(d):
+            # nearly parallel faces wanting different moves (a sliver of
+            # a boolean, a fillet's facet beside a wall): the exact
+            # solve flew off by metres (the Round Spacer, 2026-12-12) —
+            # move along the drafted faces' mean normal instead
+            mx = sum(nx for nx, _ny, dr in lst if dr)
+            my = sum(ny for _nx, ny, dr in lst if dr)
+            m = math.hypot(mx, my)
+            dx, dy = (mx / m * d, my / m * d) if m > 1e-12 else (0.0, 0.0)
         moved[key] = (key[0] + dx, key[1] + dy, key[2])
     out = []
     for t in tris:
@@ -152,7 +198,25 @@ def _compute(node, env):
     angle = bakedkit.num(node, env, "angle", 3.0)
     neutral = str(node.params.get("neutral", "bottom"))
     picks = [r[:3] for r in bakedkit.rows(node, env, "pick", 3)]
+    if node.params.get(PICKING) and not picks:
+        # the Draft window is open and no face is picked yet: nothing
+        # moves, so the walls stay where the user is clicking
+        return tris
     return draft_tris(tris, angle, neutral, picks)
+
+
+def folds(before, after):
+    """How many triangles turned round between *before* and *after* (the
+    surface folded over itself: a drafted face grew past the points of
+    its neighbour, which only move, never go — the Round Spacer's teeth
+    swallowing the hole's wall points, 2026-12-12)."""
+    n = 0
+    for t0, t1 in zip(before, after):
+        a, b = _normal(t0), _normal(t1)
+        if a is not None and b is not None and \
+                sum(a[k] * b[k] for k in range(3)) < -0.5:
+            n += 1
+    return n
 
 
 def _check(node, env):
@@ -160,6 +224,17 @@ def _check(node, env):
     if not -MAX_ANGLE <= a <= MAX_ANGLE:
         return "Draft: the angle must be between -%g and %g°" % (
             MAX_ANGLE, MAX_ANGLE)
+    try:
+        before = [t[:3] for t in bakedkit.source_tris(node, env)]
+        after = KIT.triangles(node, env)[0]          # cached by content
+    except Exception:
+        return None
+    n = folds(before, after)
+    if n:
+        return ("Draft: the part folds over itself in %d place(s) — a "
+                "drafted face grows past its neighbour's points. Draft "
+                "the profile in the Extrude window (Draft) instead: it "
+                "builds every face exactly." % n)
     return None
 
 

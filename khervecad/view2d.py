@@ -2412,7 +2412,7 @@ class SketchScene(QGraphicsScene):
             self.update()
             event.accept()
             return
-        if self.tool == LINE:
+        if self.tool == LINE or self.tool == "polyline":
             from . import sketch_line        # SolidWorks-style, chained
             sketch_line.press(self, event)
             return
@@ -2541,7 +2541,7 @@ class SketchScene(QGraphicsScene):
         if self.tool in ("sk_fillet", "sk_chamfer"):
             from . import sketch_corner
             sketch_corner.hover_2d(self, event.scenePos())
-        if self.tool == LINE:
+        if self.tool == LINE or self.tool == "polyline":
             from . import sketch_line
             sketch_line.move(self, event)
             return
@@ -2677,7 +2677,7 @@ class SketchScene(QGraphicsScene):
 
     def mouseDoubleClickEvent(self, event):
         from . import sketch_tools
-        if self.tool == LINE:
+        if self.tool == LINE or self.tool == "polyline":
             from . import sketch_line
             sketch_line.double_click(self, event)
             return
@@ -3268,7 +3268,7 @@ class SketchView(QGraphicsView):
         if dim_edit.context_menu(self, event.pos(), event.globalPos()):
             event.accept()                     # a dimension's own menu
             return
-        if self.scene().tool in (POLYGON, LINE) or \
+        if self.scene().tool in (POLYGON, LINE, "polyline") or \
                 sketch_tools.handles(self.scene().tool) or \
                 sketch_constrain_ui.handles(self.scene().tool) or \
                 self.scene().tool in ("sk_trim", "sk_extend",
@@ -3582,7 +3582,7 @@ class SketchView(QGraphicsView):
         elif sketch_constrain_ui.handles(scene.tool) and \
                 sketch_constrain_ui.key(scene, event):
             pass
-        elif scene.tool == LINE and \
+        elif scene.tool in (LINE, "polyline") and \
                 __import__("khervecad.sketch_line",
                            fromlist=["key"]).key(scene, event):
             pass

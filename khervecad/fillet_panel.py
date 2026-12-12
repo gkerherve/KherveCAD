@@ -30,8 +30,10 @@ def chamfer_type(params) -> str:
     return EQUAL
 
 
-def open_panel(window, node, on_ok, on_cancel):
-    """Show the window for the fillet *node*; returns it."""
+def open_panel(window, node, on_ok, on_cancel, picks=None):
+    """Show the window for the fillet *node*; returns it. *picks* =
+    (on_remove, on_current): the "Edges and faces" list of what was
+    clicked, filled by `set_picks(panel, "picks", rows)`."""
     from .tool_panel import ToolPanel
     tr = language.tr
     model = window.model
@@ -88,6 +90,9 @@ def open_panel(window, node, on_ok, on_cancel):
                 panel.set_value("angle", 45.0)
         show_rows()
 
+    if picks is not None:
+        panel.picklist("picks", tr("Edges and faces"), picks[0],
+                       picks[1])
     panel.choice("kind", tr("Type:"),
                  [("round", tr("Fillet")), ("chamfer", tr("Chamfer"))],
                  p.get("kind", "round"), set_kind)

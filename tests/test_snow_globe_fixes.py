@@ -249,9 +249,15 @@ def test_the_extrude_window_takes_a_draft_angle(setup):
              {"do": "type", "field": "height", "text": "5"},
              {"do": "ok"}])
     ext = next(n for n in w.model.root.walk() if n.type == "linear_extrude")
-    want = (20 - 2 * 5 * math.tan(math.radians(20))) / 20
-    assert abs(float(ext.params["scale"]) - want) < 1e-6
     assert ext.params["draft"] == 20
+    # every side leans by the angle itself (extrude_draft, 2026-12-12):
+    # no uniform scale, the solid is the frustum
+    assert float(ext.params["scale"]) == 1.0
+    from khervecad import analysis, mesh
+    a, b = 20.0, 20 - 2 * 5 * math.tan(math.radians(20))
+    vol = analysis.mass_properties(
+        [t[:3] for t in mesh.tessellate(ext)])["volume"]
+    assert abs(vol - 5 / 3 * (a * a + b * b + a * b)) < 1e-3 * vol
 
 
 def test_r55_on_a_half_disc_keeps_it_a_half_circle(setup):

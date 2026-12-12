@@ -207,6 +207,13 @@ having a part, you should always think of mirroring".)
   plane click is refused. Vertical / Horizontal take a line OR two
   points. Before Extruded Boss / Cut, select the sketch's shape row in
   the tree.
+  Faces inside a hole (Draft, Fillet picks): a narrow face seen at an
+  angle takes clicks on its edge — `zoom {world, times: 8}` on it first.
+  To face a wall whose normal points at azimuth φ, from Isometric (yaw
+  -65°, pitch 35°) drag dx = (-65 - φ) / 0.5 px, dy = +50 px (pitch 60°
+  looks into the hole); a point ON a true circle lies inside the faceted
+  wall — click 0.2-0.5 mm into the hole. "6° DRAFT ON TOOTH TYP" means
+  the tooth's sides too (26WC-002: they were 1.85 g).
   A sketch left with "1 degree of freedom" is a MISSING relation, not
   a missing number: find what can still move (sketch_constraint list,
   free_to) and tie THAT. The roof had 8 / 8 to its corners but its apex

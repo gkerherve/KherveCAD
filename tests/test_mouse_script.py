@@ -380,3 +380,23 @@ def test_a_click_a_hair_off_a_point_does_not_zoom(setup):
     assert not any("zoomed" in n for r in out["steps"]
                    for n in r.get("notes", [])), out["steps"]
     assert win.view2d.px_per_mm() < ppm * 2
+
+
+def test_zoom_closes_in_notch_by_notch_on_a_point(setup):
+    """zoom {world, times}: each wheel notch zooms, the point stays under
+    the pointer (a tooth's side seen at an angle is a few pixels wide
+    until zoomed; the Round Spacer, 2026-12-12)."""
+    win, ex = setup
+    out = ex.execute("mouse_script", {"steps": BOSS, "speed": 0})
+    assert out["completed"], out.get("stopped")
+    v3 = win.view3d
+    before = v3.distance
+    spot = (40.0, -20.0, 18.0)
+    q0 = v3._project(*v3._camera(), spot)
+    out = ex.execute("mouse_script", {"steps": [
+        {"do": "zoom", "world": list(spot), "times": 4}], "speed": 0,
+        "picture": False})
+    assert out["completed"], out.get("stopped")
+    assert v3.distance == pytest.approx(before * 0.87 ** 4, rel=1e-3)
+    q1 = v3._project(*v3._camera(), spot)
+    assert abs(q1[0] - q0[0]) < 3 and abs(q1[1] - q0[1]) < 3

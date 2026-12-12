@@ -65,9 +65,11 @@ COMMANDS = {
                 "Click an edge: a chain of flanges — one bend per corner "
                 "(length, angle; length, angle…)."),
     "sm_contour": ("Contour Flange", "mdi.chart-line-variant", "create",
-                   "A new body from an open profile in the XZ plane — a "
-                   "channel, a Z or a hat section — with one bend at "
-                   "every corner."),
+                   "Select the lines of an open sketch on the Front plane "
+                   "(a channel, a Z, a hat section): they become the "
+                   "sheet's face with a bend at every corner — "
+                   "thickness, radius, width and Mid-plane in its "
+                   "window."),
     "sm_mirror": ("Mirror", "mdi.flip-horizontal", "create",
                   "Mirrors chosen features — an ear and its hole, tabs, "
                   "holes — about a plane across the sheet."),
@@ -400,6 +402,13 @@ def _edge_tool(win, kind, title):
         return None
 
     def go(edge):
+        if kind == "flange" and "sm_flange" not in ANSWERS and \
+                edge is not None:
+            # the tool window: position, flange profile, live (the EL
+            # bracket's walls, 2026-12-12)
+            from . import sheet_flange_ui
+            sheet_flange_ui.edge_flange(win, body, edge)
+            return
         dlg, read = _flange_form(win, body, edge, title, kind)
         got = _ask("sm_" + kind, dlg, read)
         if not got or got.get("edge") is None:
@@ -501,6 +510,12 @@ def fold(win):
 
 
 def contour(win):
+    picked = _selected(win)
+    if picked and "sm_contour" not in ANSWERS:
+        # SolidWorks' way: the selected sketch lines are the profile
+        from . import sheet_flange_ui
+        if sheet_flange_ui._lines(picked):
+            return sheet_flange_ui.contour(win, picked)
     dlg, form = _form(win, "Contour Flange")
     text = QLineEdit("0, 30; 0, 0; 50, 0; 50, 30")
     width = _spin(60.0, 0.1, 1e5)
@@ -837,13 +852,17 @@ def corner(win):
     def go(spot):
         panel, u, v = spot if spot else (0, 0.0, 0.0)
         dlg, form = _form(win, "Break Corner")
-        f = {"panel": _spin(panel, 0, 999, 0, ""),
-             "u": _spin(u, -1e5, 1e5), "v": _spin(v, -1e5, 1e5),
-             "size": _spin(10.0, 0.1, 1e4)}
-        for name, label in (("panel", "Panel (0 = the base)"),
-                            ("u", "Near U"), ("v", "Near V"),
-                            ("size", "Radius")):
+        # the radius first and focused: after the corner click the size
+        # is what is typed (a typed 12 went into the Panel box)
+        f = {"size": _spin(10.0, 0.1, 1e4),
+             "panel": _spin(panel, 0, 999, 0, ""),
+             "u": _spin(u, -1e5, 1e5), "v": _spin(v, -1e5, 1e5)}
+        for name, label in (("size", "Radius"),
+                            ("panel", "Panel (0 = the base)"),
+                            ("u", "Near U"), ("v", "Near V")):
             form.addRow(language.tr(label), f[name])
+        f["size"].setFocus()
+        f["size"].selectAll()
         chamfer = QCheckBox(language.tr("Chamfer instead of a round"))
         form.addRow("", chamfer)
         got = _ask("sm_corner_form", dlg, lambda: dict(

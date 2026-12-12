@@ -18,7 +18,7 @@ the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
 """
 
-from . import fillet, mesh
+from . import fillet, mesh, units
 
 
 def _vkey(v):
@@ -197,10 +197,81 @@ def start(window, node) -> bool:
 
     drawn = []                             # (row, lines) still picked
 
+    l2w = {}
+    for wt, lt in zip(world, local):
+        for wv, lv in zip(wt, lt):
+            l2w[_vkey(lv)] = wv
+
+    def lines_of(key, row):
+        """World lines of a picked row: drawn when it was clicked, else
+        (applied earlier) the tangent run through its local seed."""
+        for r, lines in drawn:
+            if r is row:
+                return lines
+        if key == "edges":
+            a, b = l2w.get(_vkey(row[:3])), l2w.get(_vkey(row[3:6]))
+            if a is not None and b is not None:
+                return run_of((a, b))
+        return []
+
+    def picked_rows():
+        """[(key, row)] of every edge and face: applied, then pending."""
+        out = []
+        for key in ("edges", "faces"):
+            out += [(key, r) for r in (node.params.get(key) or [])]
+            out += [(key, r) for r in pending[key]]
+        return out
+
+    def ident(key, row):
+        return (key, tuple(round(float(v), 4) for v in row))
+
+    def fill_list():
+        panel = getattr(window, "_fillet_panel", None)
+        if panel is None or not getattr(panel, "lists", None):
+            return
+        rows, n_edge, n_face = [], 0, 0
+        for key, row in picked_rows():
+            if key == "edges":
+                n_edge += 1
+                pts = [p for ln in lines_of(key, row) for p in ln]
+                length = sum(
+                    sum((float(a[i]) - float(b[i])) ** 2
+                        for i in range(3)) ** 0.5
+                    for a, b in zip(pts, pts[1:])) if pts else 0.0
+                label = f"Edge {n_edge}" + (
+                    f"  ·  {length:.1f} {units.symbol(model.unit)}"
+                    if length else "")
+            else:
+                n_face += 1
+                label = f"Face {n_face}"
+            rows.append((label, ident(key, row)))
+        panel.set_picks("picks", rows)
+
+    def remove_picked(data):
+        key, values = data
+        match = (lambda r: tuple(round(float(v), 4) for v in r) == values)
+        take_out(key, match, "edge" if key == "edges" else "face")
+        view.pick_lines_hot = []
+        arm()
+
+    def show_picked(data):
+        view.pick_lines_hot = []
+        if data:
+            key, values = data
+            for k, row in picked_rows():
+                if ident(k, row) == data:
+                    view.pick_lines_hot = list(lines_of(k, row))
+                    break
+        view.update()
+
     def redraw():
         rows = pending["edges"] + pending["faces"]
         pending["lines"] = [ln for r, lines in drawn
                             if any(r is x for x in rows) for ln in lines]
+        # every pick, applied or not, stays drawn while the window is open
+        pending["lines"] = [ln for k, r in picked_rows()
+                            for ln in lines_of(k, r)]
+        fill_list()
 
     def take_out(key, match, what):
         """A second click on a picked edge / face takes it back out
@@ -296,7 +367,10 @@ def start(window, node) -> bool:
             pending["cancelled"] = True
             view.cancel_pick()
         fillet_panel.open_panel(window, node, on_ok=view.cancel_pick,
-                                on_cancel=cancel)
+                                on_cancel=cancel,
+                                picks=(remove_picked, show_picked))
+        redraw()
+        arm()
     except Exception:                      # pragma: no cover - UI only
         pass
     return True

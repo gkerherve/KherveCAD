@@ -71,8 +71,16 @@ def _min_points(tool):
     return 2 if tool == sketch_tools2.POLYLINE else 3
 
 
+#: drawn by the Line's own machinery (sketch_line / the 3D sketch's line
+#: mode): chained point to point with the Line's snaps and relations —
+#: the Polyline had the grid only (2026-12-12, the user: "when we select
+#: a line it can be grabbed to something, a polyline not")
+LINE_LIKE = ("polyline",)
+
+
 def handles(tool):
-    return tool in CLICKS or tool in _variable()
+    return (tool in CLICKS or tool in _variable()) and \
+        tool not in LINE_LIKE
 
 
 def _r(v):

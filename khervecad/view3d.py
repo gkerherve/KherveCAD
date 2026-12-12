@@ -991,6 +991,7 @@ class View3D(QWidget):
 
     def _end_pick_mode(self):
         self.pick_lines = []
+        self.pick_lines_hot = []
         self.pick_points = []
         self._show_pick_done(False)
         self._pick_groups = None
@@ -2184,13 +2185,17 @@ class View3D(QWidget):
         font.setBold(True)
         painter.setFont(font)
         fm = painter.fontMetrics()
-        for p, text in labels:
+        self.label_hits = []           # (rect, ref) for the right-click
+        for label in labels:
+            p, text = label[0], label[1]
             q = self._project(eye, right, up, forward, p)
             if q is None:
                 continue
             w = fm.horizontalAdvance(text) + 10
             rect = QRectF(q[0] - w / 2, q[1] - fm.height() / 2 - 2, w,
                           fm.height() + 4)
+            if len(label) > 2:
+                self.label_hits.append((QRectF(rect), label[2]))
             painter.setPen(QPen(QColor(21, 101, 192), 1.2))
             painter.setBrush(QColor(255, 255, 255, 235))
             painter.drawRoundedRect(rect, 4, 4)
@@ -2206,11 +2211,18 @@ class View3D(QWidget):
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing, True)
         painter.setPen(pen)
-        for line in self.pick_lines:
-            pts = [self._project(eye, right, up, forward, v) for v in line]
-            for a, b in zip(pts, pts[1:]):
-                if a is not None and b is not None:
-                    painter.drawLine(QPointF(a[0], a[1]), QPointF(b[0], b[1]))
+        hot = QPen(QColor(255, 140, 0), 3.2)    # the row picked in a
+        hot.setCosmetic(True)                   # tool window's list
+        for lines, p in ((self.pick_lines, pen),
+                         (getattr(self, "pick_lines_hot", None) or [], hot)):
+            painter.setPen(p)
+            for line in lines:
+                pts = [self._project(eye, right, up, forward, v)
+                       for v in line]
+                for a, b in zip(pts, pts[1:]):
+                    if a is not None and b is not None:
+                        painter.drawLine(QPointF(a[0], a[1]),
+                                         QPointF(b[0], b[1]))
         painter.restore()
 
     def _draw_pick_overlays(self, painter, eye, right, up, forward):
@@ -2218,7 +2230,8 @@ class View3D(QWidget):
         first snap click grabbed, and what to do next."""
         if self._pick_pinned is None and self._pick_cb is None:
             return
-        if getattr(self, "pick_lines", None):
+        if getattr(self, "pick_lines", None) or \
+                getattr(self, "pick_lines_hot", None):
             self._draw_pick_lines(painter, eye, right, up, forward)
 
         def project(p):

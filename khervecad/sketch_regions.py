@@ -90,6 +90,16 @@ def _pattern_2d(node):
     return bool(leaves) and all(n.category == SHAPE_2D for n in leaves)
 
 
+def _in_pattern(node):
+    """True for a node inside a sketch pattern (or the pattern itself)."""
+    probe = node
+    while probe is not None:
+        if _pattern_2d(probe):
+            return True
+        probe = probe.parent
+    return False
+
+
 _FACES = {}                     # content key -> faces(): the regions of a
 _FACES_MAX = 64                 # sketch are asked for many times an edit
 
@@ -632,6 +642,7 @@ def take_back(model, ext):
     model.ungroup(ext)
     if reg.parent is not None and reg.parent.type not in EXTRUDERS:
         absorb(model, reg)
+    extrude_panel.drop_empty_made(model)
     return True
 
 
@@ -1615,7 +1626,34 @@ def whole_sketch(nodes):
         # the user's to pick (the lever's Selected Contours)
         return nodes
     mates = shapes_of(container)
+    if node in mates and _nested_in_another(node, mates):
+        # a circle drawn INSIDE another of the sketch is ITS area — the
+        # whole sketch made it a hole and cut the ring round it (the
+        # Light Mount's Ø12 inside the Ø22, 2026-12-12)
+        return nodes
     return mates if node in mates and len(mates) > 1 else nodes
+
+
+def _nested_in_another(node, mates):
+    """True when *node*'s area lies wholly inside another shape's."""
+    try:
+        mine = _shape_section(node)
+    except Exception:
+        return False
+    if mine is None or mine.is_empty():
+        return False
+    for other in mates:
+        if other is node:
+            continue
+        try:
+            big = _shape_section(other)
+        except Exception:
+            continue
+        if big is None or big.is_empty() or big.area() <= mine.area():
+            continue
+        if (mine - big).area() < 1e-6 * mine.area():
+            return True
+    return False
 
 
 def extrude_selection(window, nodes, cut=False):
@@ -1967,6 +2005,12 @@ def all_sketches(window):
     scope = window._render_scope()[0]
     out = []
     for n in scope.walk():
+        if _in_pattern(n):
+            # a sketch pattern's copy holder ("Turn copy i") belongs to
+            # the sketch round the pattern: taken as a sketch of its own,
+            # a click there took the whole face and the cut landed in the
+            # loop, three times over (the Round Spacer, 2026-12-12)
+            continue
         try:
             from . import regions2d
             if regions2d._extrude_sketch(n):

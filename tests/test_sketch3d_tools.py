@@ -61,8 +61,7 @@ def test_click_tools_make_a_shape_in_the_sketch(sketch, tool):
     sketch.finish()
 
 
-@pytest.mark.parametrize("tool", [st.SPLINE, st2.POLYLINE, st2.BSPLINE,
-                                  POLYGON])
+@pytest.mark.parametrize("tool", [st.SPLINE, st2.BSPLINE, POLYGON])
 def test_any_number_of_clicks_ends_with_enter(sketch, tool):
     from PyQt5.QtCore import QEvent, Qt
     from PyQt5.QtGui import QKeyEvent
@@ -72,6 +71,14 @@ def test_any_number_of_clicks_ends_with_enter(sketch, tool):
     assert not sketch.group.children
     sketch.key_press(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
     assert sketch.group.children
+    sketch.finish()
+
+
+def test_the_polyline_is_the_line(sketch):
+    """In 3D too the Polyline draws with the Line's own mode: its
+    snaps and relations (2026-12-12, the user)."""
+    sketch.tool_icon(st2.POLYLINE)
+    assert sketch.mode == "line"
     sketch.finish()
 
 

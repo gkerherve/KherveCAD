@@ -42,6 +42,12 @@ def entries(ribbon):
         tab = ribbon.tabs.tabText(i).replace("&", "")
         for panel in panels:
             title, acts = rb.panel_actions(ribbon.win, panel)
+            if not getattr(ribbon, "fusion", True) and \
+                    panel != "openscad_ops":
+                # SolidWorks: the OpenSCAD-only tools are on Primitives
+                # & code, not where their family stands (as Ribbon._page)
+                from .ribbon_flyout import MOVED_ACTIONS
+                acts = [a for a in acts if a.data() not in MOVED_ACTIONS]
             for act in acts:
                 name = _plain(act.text())
                 if not name or (name, i) in seen:
@@ -51,22 +57,38 @@ def entries(ribbon):
     return out
 
 
+def _norm(text):
+    """British and American spellings alike ("centre line" finds the
+    Centerline, 2026-12-12, the user)."""
+    return text.lower().replace("centre", "center").replace(
+        "colour", "color")
+
+
 def matches(items, text):
     """Items whose name, place or help holds every typed word."""
-    words = [w for w in re.split(r"\s+", text.lower()) if w]
+    words = [w for w in re.split(r"\s+", _norm(text)) if w]
+    joined = "".join(words)
     found = []
     for item in items:
         label, _i, _t, act = item
-        hay = (label + " " + re.sub("<[^>]+>", " ", act.toolTip() or "")
-               ).lower()
+        hay = _norm(label + " " + re.sub("<[^>]+>", " ",
+                                         act.toolTip() or ""))
         if all(w in hay for w in words):
-            # names that START with the words first
-            first = label.lower().startswith(words[0]) if words else False
+            # names that START with the words first ("center line" is
+            # the start of "Centerline")
+            name = _norm(label.split(" — ", 1)[0])
+            first = bool(words) and (name.startswith(words[0]) or
+                                     name.replace(" ", "").startswith(joined))
             found.append((not first, label, item))
     return [f[2] for f in sorted(found, key=lambda f: (f[0], f[1]))]
 
 
 class SearchBox(QLineEdit):
+    def sizeHint(self):
+        hint = super().sizeHint()
+        hint.setWidth(220)
+        return hint
+
     def __init__(self, ribbon):
         super().__init__(ribbon)
         self.ribbon = ribbon
@@ -76,7 +98,11 @@ class SearchBox(QLineEdit):
         art = icons.icon("mdi.magnify", "#6e6e6e")
         if not art.isNull():
             self.addAction(art, QLineEdit.LeadingPosition)
-        self.setFixedWidth(220)
+        # 220 wide when there is room, down to 120 in a narrow window
+        # so the tabs beside it keep theirs (2026-12-12, the user: the
+        # tabs ended "‹Sur" in a half-screen window)
+        self.setMinimumWidth(120)
+        self.setMaximumWidth(220)
         self.setToolTip(language.tr(
             "Type a command (blueprint, fillet, loft…) to see which tab "
             "and panel it is on; pick it to jump there."))
@@ -128,6 +154,16 @@ class SearchBox(QLineEdit):
             if b.defaultAction() is act:
                 target = b
                 break
+        if target is None:
+            # a variant inside a SolidWorks flyout (Centerline under
+            # Line ▾): shown on its button, as picking it from the arrow
+            # does — the search lit nothing for it (2026-12-12, the user)
+            from .ribbon_flyout import FlyoutButton
+            for b in page.findChildren(FlyoutButton):
+                if act in b.members():
+                    b._picked(act)
+                    target = b
+                    break
         if target is None:                 # only in the panel's ▾ list
             for b in page.findChildren(QToolButton):
                 if b.objectName() == "panelLabel" and b.menu() and \

@@ -264,6 +264,10 @@ def set_from(model, ext, mode, distance=None):
 OPERATIONS = [("join", "Boss (add)"), ("cut", "Cut (remove)")]
 #: the Difference an Operation ▸ Cut made, so Boss can undo it
 CUT_KEY = "cut_operation"
+#: what a cut made on its way (a Body union, a plane turn, a "Sketch
+#: place"), so going back to a boss — Cancel — takes exactly that away
+BODY_KEY = "cut_made_body"
+MADE_KEY = "cut_made_group"
 
 
 def operation_of(ext):
@@ -329,6 +333,7 @@ def _own_plane_group(model, ext, holder):
     twin = model.add_node("rotate", {k: plane.params.get(k)
                                      for k in ("x", "y", "z")},
                           parent=scope, name=plane.name)
+    twin.params[MADE_KEY] = True
     model.move_node(branch, twin, 0)
     return _holder(ext)
 
@@ -355,6 +360,7 @@ def _lift_reused(model, ext):
     holder = model.add_node("multmatrix", {"matrix": [
         [round(float(mat[r][c]), 9) for c in range(4)] for r in range(4)]},
         parent=scope, name="Sketch place (%s)" % reg.params["sketch_of"])
+    holder.params[MADE_KEY] = True
     model.move_node(ext, holder, 0)
 
 
@@ -379,6 +385,7 @@ def set_operation(model, ext, op):
             if body is None:
                 return False
             model.rename(body, "Body")
+            body.params[BODY_KEY] = True
         parent = body.parent
         if parent.children.index(body) > parent.children.index(holder):
             model.move_node(holder, parent, parent.children.index(body))
@@ -402,12 +409,33 @@ def set_operation(model, ext, op):
                     not holder.params.get(face_sketch.ON_PLANE):
                 model.set_param(ext, "reverse", True)
         return True
-    diff = holder.parent
-    if diff is not None and diff.params.get(CUT_KEY):
-        model.set_param(ext, "extent", "")
-        model.ungroup(diff)
-        return True
-    return False
+    # back to a boss: undo what the cut wrapped, wherever the sketch went
+    # since (Cancel of a cut by mouse left the Difference with the post
+    # inside it, cut away: the Light Mount, 2026-12-12)
+    diff = ext.parent
+    while diff is not None and not diff.params.get(CUT_KEY):
+        diff = diff.parent
+    if diff is None:
+        return False
+    model.set_param(ext, "extent", "")
+    kids = list(diff.children)
+    model.ungroup(diff)
+    for kid in kids:
+        if kid.params.get(BODY_KEY) and kid.parent is not None:
+            model.ungroup(kid)
+    drop_empty_made(model)
+    return True
+
+
+def drop_empty_made(model):
+    """Remove the groups a cut made for its sketch (its own plane turn,
+    a "Sketch place") once they hold nothing."""
+    gone = [n for n in model.root.walk()
+            if n.params.get(MADE_KEY)
+            and not n.children and n.parent is not None]
+    for n in gone:
+        model.remove_node(n)
+    return len(gone)
 
 
 #: a main plane's sketch group turn (view2d.SketchScene.SKETCH_TURNS)
@@ -491,7 +519,21 @@ def show(window, tool):
     panel.busy = False
     panel.hint("Drag the blue arrow in the 3D view, or set the options "
                "here; every change shows at once. OK keeps it.")
-    panel.selection("profiles", "Profiles", profiles_text(ext))
+    from . import profile_pick
+
+    def profiles(_key):
+        # pick the extrude's regions again (Edit Feature), or stop
+        if profile_pick.active(window):
+            profile_pick.stop(window)
+            return
+        if panel.ext is None:
+            return
+        panel.set_active("profiles")
+        profile_pick.start(window, panel.ext, on_change=lambda: (
+            panel.boxes["profiles"].set_text(profiles_text(ext))
+            if panel.ext is not None else None))
+    panel.selection("profiles", "Profiles", profiles_text(ext),
+                    on_activate=profiles)
     panel.set_active("profiles")
     from . import extrude_from
 
@@ -625,6 +667,11 @@ def close(window, tool=None):
         return
     window._extrude_panel = None
     try:
+        from . import profile_pick
+        profile_pick.stop(window)
+    except Exception:                          # pragma: no cover
+        pass
+    try:
         window.model.node_changed.disconnect(panel._follow)
     except (TypeError, RuntimeError):
         pass
@@ -676,6 +723,11 @@ def set_draft(model, ext, angle):
         model.set_param(ext, "scale", 1.0)
         return
     ext.params["draft"] = angle
+    from . import extrude_draft
+    if extrude_draft.exact(ext):
+        # every side leans by the angle itself (extrude_draft): no scale
+        model.set_param(ext, "scale", 1.0)
+        return
     s = draft_scale(ext, angle)
     if s is not None:
         model.set_param(ext, "scale", round(s, 9))
@@ -684,6 +736,9 @@ def set_draft(model, ext, angle):
 def follow_draft(model, ext):
     """The height changed: the drafted top follows it."""
     angle = _num(ext.params.get("draft"), 0)
+    from . import extrude_draft
+    if angle and extrude_draft.exact(ext):
+        return
     if angle:
         s = draft_scale(ext, angle)
         if s is not None and abs(_num(ext.params.get("scale"), 1) - s) > 1e-9:

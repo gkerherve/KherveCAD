@@ -61,6 +61,10 @@ def run(win, params):
                                       params.get("width", 60.0),
                                       parent=parent,
                                       name=params.get("name", "Sheet metal"))
+            for key, name in (("thickness", "thickness"),
+                              ("bend_radius", "radius")):
+                if params.get(key) is not None:     # were dropped
+                    model.set_param(body, name, float(params[key]))
         else:
             body = ops.insert_base(model, params.get("outline"),
                                    parent=parent,
@@ -100,7 +104,9 @@ def run(win, params):
                               params.get("angle", 90.0),
                               params.get("bend_radius", 0.0),
                               params.get("inset_start", 0.0),
-                              params.get("inset_end", 0.0), then)
+                              params.get("inset_end", 0.0), then,
+                              outside=params.get("position") == "outside",
+                              profile=params.get("profile"))
         out = ops.describe(model, body)
         out["made_panels"] = made
         return out

@@ -41,7 +41,8 @@ def _text_tool():
 
 def draws(tool):
     """A drawing tool that places points on the plane."""
-    return st.handles(tool) or tool in (_polygon_tool(), _text_tool())
+    return st.handles(tool) or tool in (_polygon_tool(), _text_tool()) \
+        or tool in st.LINE_LIKE
 
 
 class _Signal:

@@ -850,6 +850,27 @@ class Parser:
             if self.accept(")"):
                 break
             self.expect(",")                     # trailing comma tolerated
+        if self.peek() is not None and self.peek()[1] != "{":
+            # OpenSCAD's body may be ONE statement with no braces:
+            # `module ring() polygon(...);` (2026-12-12, the EL bracket:
+            # the definition was skipped and every call kept as code)
+            body_start = self.i
+            depth = 0
+            while self.peek() is not None:
+                tok = self.next()
+                if tok[1] in ("(", "[", "{"):
+                    depth += 1
+                elif tok[1] in (")", "]", "}"):
+                    depth -= 1
+                    if depth == 0 and tok[1] == "}":
+                        break                  # `translate() { ... }`
+                elif tok[1] == ";" and depth == 0:
+                    break
+            body_end = self.i
+            self.modules[name] = _scadinclude.Module(
+                params, body_start, body_end, self.tokens, self.text,
+                getattr(self, "library_scope", None))
+            return
         self.expect("{")
         body_start = self.i
         depth = 1

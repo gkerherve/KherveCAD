@@ -1131,6 +1131,21 @@ def _near_origin(scene, pos):
     return math.hypot(pos.x(), pos.y()) * k <= face_outline.SNAP_PX
 
 
+def _point_nearer_than_origin(scene, hit, pos):
+    """Is *hit* a sketch POINT at least as near the click as the origin
+    (a line's end drawn on the origin is that point, not the origin)?"""
+    import math
+    if hit[2] != "point" or hit[1] == "m":
+        return False
+    try:
+        pt = sc._point(hit[0], hit[1], {})
+    except (KeyError, ValueError, IndexError):
+        return False
+    at = _frame_xy(scene, hit[0], pos)
+    return math.hypot(at[0] - pt[0], at[1] - pt[1]) <= \
+        math.hypot(pos.x(), pos.y()) + 1e-9
+
+
 def _centre(pick):
     """A circle pick as its centre point: a circle's c, a slot end's
     centre (its line's end)."""
@@ -1311,6 +1326,24 @@ def dimension_press(scene, event):
             scene._con_rim = {}
         at = _frame_xy(scene, hit[0], event.scenePos())
         scene._con_rim[id(hit[0])] = (at[0], at[1])
+    if hit is not None and hit[2] != "circle" and \
+            _near_origin(scene, event.scenePos()) and \
+            not _point_nearer_than_origin(scene, hit, event.scenePos()):
+        # a click ON the origin is the origin, even with a line (or a
+        # line's middle) running through it — the EL bracket's wall had
+        # its left side up x = 0 and every origin dimension took that
+        # side's midpoint (2026-12-12)
+        if not picks:
+            scene._con_origin_first = True
+            scene.status.emit("Dimension: the origin — now click a "
+                              "point, a line's middle or a circle.")
+            return
+        from PyQt5.QtCore import QPointF
+        from . import face_outline
+        origin = face_outline.reference(scene, QPointF(0.0, 0.0), "point",
+                                        parent=picks[0][0].parent)
+        if origin is not None:
+            hit = origin
     if hit is None and not picks:
         # an extrusion's depth edge seen in the sketch: its depth
         from . import depth_dim2d

@@ -136,6 +136,66 @@ def revolve_handle(node, m, tris):
     return p, t, r
 
 
+def revolve_top(ext):
+    """The top of a revolve's own turns (the rotates / translates named
+    "Revolve ..." that carry it onto the sketch's axis), still in the
+    SKETCH's frame — below any Reverse mirror."""
+    top = ext
+    while top.parent is not None and len(top.parent.children) == 1 and \
+            top.parent.type in ("rotate", "translate") and \
+            "Revolve" in (top.parent.name or ""):
+        top = top.parent
+    return top
+
+
+def reverse(model, ext):
+    """Reverse direction (SolidWorks' Revolve and Extrude): an extrude
+    goes the other way out of its sketch; a revolve sweeps to the other
+    side of its sketch plane — a mirror([0, 0, 1]) round its turns, the
+    sketch's plane being their frame's z = 0 (2026-12-12, the EL
+    bracket's top bend swept into the strip)."""
+    if ext.type == "linear_extrude":
+        set_direction(model, ext, reversed_of(ext) is None)
+        return
+    top = revolve_top(ext)
+    mir = reversed_of(top)
+    if mir is not None:
+        model.ungroup(mir)
+        return
+    mir = model.wrap_nodes([top], "mirror")
+    if mir is None:
+        return
+    mir.params.update(x=0.0, y=0.0, z=1.0)
+    mir.params[REVERSE] = True
+    model.rename(mir, "Reverse direction")
+    model.node_changed.emit(mir)
+
+
+def arrow_menu(window, tool):
+    """The arrow's right-click: OK, Cancel, Reverse direction."""
+    from PyQt5.QtWidgets import QMenu
+    from . import icons, language
+    menu = QMenu(window.view3d)
+    menu.addAction(icons.icon("mdi.check"), language.tr("OK — keep it"),
+                   tool.ok)
+    menu.addAction(icons.icon("mdi.close"), language.tr("Cancel"),
+                   tool.cancel)
+    ext = tool.target()
+    if ext is not None:
+        menu.addSeparator()
+
+        def flip():
+            reverse(window.model, ext)
+            if window.view3d.edit_tool is not tool:
+                # wrapping it rebuilt the tree under the arrow: put the
+                # arrow back on the same feature, it is not finished
+                start(window, ext, quiet=True)
+            window.view3d.update()
+        menu.addAction(icons.icon("mdi.swap-vertical"),
+                       language.tr("Reverse direction"), flip)
+    return menu
+
+
 # =================================================================== Qt
 
 def start(window, node=None, quiet=False, created=False, panel=None):
@@ -486,6 +546,11 @@ class DragFeature:
             if ext.type == "linear_extrude":
                 set_direction(model, ext, False)
                 if self.created:
+                    from . import extrude_panel
+                    if extrude_panel.operation_of(ext) == "cut":
+                        # its Difference (and Body union) go first — left,
+                        # they cut the sketch's circles out of the part
+                        extrude_panel.set_operation(model, ext, "join")
                     shape = ext.children[0] if ext.children else None
                     model.ungroup(ext)
                     from . import sketch_regions
