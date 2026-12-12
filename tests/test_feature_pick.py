@@ -136,7 +136,7 @@ def test_a_region_click_uses_that_sketch(win, monkeypatch):
 # ------------------------------------- every Boss, as every Cut (same day)
 @pytest.mark.parametrize("op, kind", [
     ("linear_extrude", "extruded_boss"), ("rotate_extrude", "revolved_boss"),
-    ("sweep", "swept_boss"), ("section_loft", "lofted_boss")])
+    ("section_loft", "lofted_boss")])
 def test_every_boss_button_shows_the_toggles(win, op, kind):
     win.builder.active_tree().clearSelection()
     win._apply_operation(op)
@@ -145,6 +145,19 @@ def test_every_boss_button_shows_the_toggles(win, op, kind):
     assert feature_pick.bars(win)["view3d"].isVisible()
     win.view3d.cancel_pick()
     assert win._feature_pick is None
+
+
+def test_swept_boss_opens_its_profile_and_path_window(win):
+    """Swept Boss is SolidWorks' window (sweep_feature, 2026-12-12): a
+    profile sketch and a path sketch clicked in the tree — the toggles
+    led to a sweep whose path had to be typed in Properties."""
+    from khervecad import sweep_feature
+    win.builder.active_tree().clearSelection()
+    win._apply_operation("sweep")
+    panel = sweep_feature._panel(win)
+    assert panel is not None and set(panel.boxes) == {"profile", "path"}
+    sweep_feature.close(win)
+    assert sweep_feature._panel(win) is None
 
 
 def test_extruded_boss_shows_the_toggles_with_an_old_sketch_there(win):

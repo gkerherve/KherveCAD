@@ -1216,16 +1216,21 @@ def rotate_extrude_mesh(node: CadNode, env=None):
                     mesh.append((r0[i], r1[i], r1[j]))
                     mesh.append((r0[i], r1[j], r0[j]))
         if not full:                          # end caps
+            # a counter-clockwise profile laid on (x, 0, y) faces -Y,
+            # away from the sweep: the start cap keeps its order and the
+            # end cap turns round (they were the other way: inside out,
+            # so a partial revolve was open and its volume changed with
+            # where it stood)
             caps = _caps(profiles[0], profiles[1:])
             for a, b, c in caps:
-                mesh.append(((a[0], 0.0, a[1]), (c[0], 0.0, c[1]),
-                             (b[0], 0.0, b[1])))
+                mesh.append(((a[0], 0.0, a[1]), (b[0], 0.0, b[1]),
+                             (c[0], 0.0, c[1])))
             last = math.radians(angle)
             cos_a, sin_a = math.cos(last), math.sin(last)
             for a, b, c in caps:
                 mesh.append(((a[0] * cos_a, a[0] * sin_a, a[1]),
-                             (b[0] * cos_a, b[0] * sin_a, b[1]),
-                             (c[0] * cos_a, c[0] * sin_a, c[1])))
+                             (c[0] * cos_a, c[0] * sin_a, c[1]),
+                             (b[0] * cos_a, b[0] * sin_a, b[1])))
     return mesh
 
 

@@ -51,3 +51,29 @@ def test_a_module_placed_as_2d_content_keeps_its_placement():
     v = _volume(src)
     expect = math.pi / 2 * 10 * ROUNDED
     assert abs(v - expect) / expect < 0.002, (v, expect)
+
+
+def _unpaired(tris):
+    from collections import Counter
+    k = lambda p: tuple(round(c, 6) for c in p)
+    edges = Counter()
+    for a, b, c in tris:
+        for u, v in ((a, b), (b, c), (c, a)):
+            edges[(k(u), k(v))] += 1
+    return sum(1 for (u, v), n in edges.items() if edges.get((v, u), 0) != n)
+
+
+def test_a_partial_revolve_is_closed_and_weighs_the_same_anywhere():
+    # its end caps were wound inside out: open, and its volume changed
+    # with where it stood (1183 mm3 for 379 when moved 50 mm along x)
+    base = ("rotate_extrude(angle = 90, $fn = 360) translate([10, 0]) "
+            "square(3, center = true);")
+    near, _ = scadparse.parse_scad(base)
+    far, _ = scadparse.parse_scad("translate([50, 7, 3]) rotate([0, 0, 30]) "
+                                  + base)
+    tn, tf = mesh.tessellate(near), mesh.tessellate(far)
+    assert _unpaired(tn) == 0
+    vn = analysis.mass_properties(tn)["volume"]
+    vf = analysis.mass_properties(tf)["volume"]
+    assert abs(vn - math.pi / 2 * 10 * 9) < 0.05, vn
+    assert abs(vf - vn) < 1e-6, (vn, vf)

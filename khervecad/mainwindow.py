@@ -1134,6 +1134,12 @@ class MainWindow(QMainWindow):
             from . import mirror_feature
             mirror_feature.start(self)
             return
+        if op == "sweep":
+            # Swept Boss: a profile sketch along a path sketch, both
+            # clicked in the tree (sweep_feature, the candlestick's bars)
+            from . import sweep_feature
+            sweep_feature.start(self)
+            return
         if op == "curve_deform":
             # SolidWorks' Deform, curve to curve: initial curve, target
             # curve and bodies clicked in the tree (curve_deform_panel)
