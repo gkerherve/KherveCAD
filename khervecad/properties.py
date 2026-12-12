@@ -14,7 +14,7 @@ option) any later version, as published by the Free Software
 Foundation, either version 3 of the License.
 """
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import QRect, Qt, pyqtSignal
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox,
                              QFormLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -66,6 +66,16 @@ def wrap_labels(form):
             label.setWordWrap(True)
             label.setMaximumWidth(LABEL_MAX_PX)
             label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            # QFormLayout sizes a row from the label's one-width hint, so
+            # a third line was clipped ("Total angle (°, 360 = one" —
+            # 2026-12-12, the user): hold the width and ask for the
+            # height every line needs at it
+            width = min(LABEL_MAX_PX,
+                        label.fontMetrics().horizontalAdvance(label.text()))
+            label.setFixedWidth(width)
+            label.setMinimumHeight(label.fontMetrics().boundingRect(
+                QRect(0, 0, width, 10000), Qt.TextWordWrap,
+                label.text()).height() + 2)
 
 
 class VarOrValueEdit(QComboBox):
