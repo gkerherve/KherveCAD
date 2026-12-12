@@ -16,7 +16,12 @@ def _panel(window):
 
 
 def start(window, node) -> bool:
-    """Open the Draft window for *node* and arm the face pick."""
+    """Open the Draft window for *node* and arm the face pick. While it is
+    open and no face is picked, the preview is the part undrafted (as in
+    SolidWorks): drafting every side moved the walls the user was aiming
+    at and blew a filleted part up (the Round Spacer, 2026-12-12)."""
+    from .draft import PICKING
+    window.model.set_param(node, PICKING, True)
     world, local = fillet_pick.meshes(window, node)
     if world is None:
         window.statusBar().showMessage(
@@ -40,6 +45,10 @@ def start(window, node) -> bool:
         panel.hide()
         panel.deleteLater()
         window._draft_panel = None
+        if node.params.get(PICKING):
+            node.params.pop(PICKING, None)
+            if keep and node.parent is not None:
+                model.node_changed.emit(node)
         if not keep and node.parent is not None:
             model.ungroup(node)
         else:

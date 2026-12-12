@@ -122,3 +122,24 @@ def test_the_draft_button_opens_its_window_and_takes_clicked_faces(window):
     d = 20 * math.tan(math.radians(3))
     assert _vol(tris) == pytest.approx(8000 - 20 * 20 * d / 2, rel=1e-4)
     assert draft_pick._panel(window) is None
+
+
+def test_nothing_moves_until_a_face_is_picked(window):
+    """While the Draft window is open and no face is clicked, the part
+    stays undrafted, so the faces the user aims at stay where they are
+    (the Round Spacer, 2026-12-12: every side drafted at once moved the
+    hole's wall away from the click and blew a filleted part up); OK
+    with no face still drafts every side."""
+    from khervecad import mesh, scadparse
+    cube = scadparse.parse_scad("cube(20);")[0].children[0]
+    window.model.root.add(cube)
+    window.model.structure_changed.emit()
+    window.builder.active_tree().select_nodes([cube])
+    window._apply_operation("draft")
+    node = next(n for n in window.model.root.walk() if n.type == "draft")
+    assert _vol(mesh.tessellate(window.model.root)) == pytest.approx(8000)
+    window._draft_panel.ok.click()
+    a1, a2 = 400, (20 - 2 * 20 * math.tan(math.radians(3))) ** 2
+    assert _vol(mesh.tessellate(window.model.root)) == pytest.approx(
+        _frustum(a1, a2, 20), rel=1e-4)
+    assert "draft_picking" not in node.params

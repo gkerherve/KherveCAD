@@ -43,6 +43,8 @@ MAX_STRETCH = 3.0
 #: a picked face grows over side facets turning less than this (a round
 #: wall is one face)
 SMOOTH_DEG = 20.0
+#: set while the Draft window picks faces (draft_pick)
+PICKING = "draft_picking"
 _DEFAULTS = {"angle": 3.0, "neutral": "bottom", "pick": []}
 
 
@@ -196,6 +198,10 @@ def _compute(node, env):
     angle = bakedkit.num(node, env, "angle", 3.0)
     neutral = str(node.params.get("neutral", "bottom"))
     picks = [r[:3] for r in bakedkit.rows(node, env, "pick", 3)]
+    if node.params.get(PICKING) and not picks:
+        # the Draft window is open and no face is picked yet: nothing
+        # moves, so the walls stay where the user is clicking
+        return tris
     return draft_tris(tris, angle, neutral, picks)
 
 
