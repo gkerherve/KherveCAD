@@ -686,9 +686,13 @@ def add(model, container, kind, refs, value=None, edge=None, extra=None):
                                                 row.get("driven")):
         row["value"] = round(measure(container, kind, refs, row), 4)
     check_row(container, row)
+    same = (lambda r: sorted(r["refs"]) == sorted(refs)) if kind in (
+        "coincident", "parallel", "perpendicular", "equal", "collinear",
+        "concentric") else (lambda r: list(r["refs"]) == list(refs))
     if value is None and "value" not in row and any(
-            r["kind"] == kind and list(r["refs"]) == list(refs)
-            for r in rows(container)):
+            r["kind"] == kind and same(r) for r in rows(container)):
+        # (either way round: a chained line's join came in twice, once
+        # from the chain and once from drawing on the last line's end)
         # the relation is already there (drawing a line's end onto a
         # circle already made it Tangent): say so, add nothing
         return solve(container, rows(container), env=_env(model),

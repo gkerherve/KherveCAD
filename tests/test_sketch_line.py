@@ -182,3 +182,35 @@ def test_the_points_table_follows_a_solve(app):
     QApplication.processEvents()
     table = panel._editors["points"].table
     assert table.item(1, 0).text() in ("12", "12.0")
+
+
+def test_a_line_ends_on_a_slanted_side_of_the_profile(view):
+    """The stool's inner top line was clicked near the profile's slanted
+    back side and stayed free of it: no region closed there."""
+    scene = view.scene()
+    m = scene.model
+    poly = m.add_node("polygon", dict(points=[[0, 0], [225, 0],
+                                              [198.26, 201.33], [0, 175]]))
+    QApplication.processEvents()
+    pt, info = sketch_line.snap(scene, QPointF(199.3, 193.2),
+                                QPointF(8, 168))
+    # e1 runs (225, 0) -> (198.26, 201.33): the point is on it
+    t = (pt.y() - 0) / 201.33
+    assert abs(pt.x() - (225 - 26.74 * t)) < 1e-6 and info.get("edge")
+    # an upright line stops where it crosses the slanted side
+    pt, info = sketch_line.snap(scene, QPointF(200.0, 188.4),
+                                QPointF(200, 10))
+    assert info["angle"] == "v" and pt.x() == pytest.approx(200)
+    assert pt.y() == pytest.approx((225 - 200) / 26.74 * 201.33, abs=1e-6)
+    m.remove_node(poly)
+
+
+def test_a_join_is_not_made_twice():
+    m = DocumentModel()
+    a = m.add_node("line", dict(x1=0, y1=0, x2=10, y2=0))
+    b = m.add_node("line", dict(x1=10, y1=0, x2=10, y2=10))
+    sc.add(m, m.root, "coincident", [sc.ref_of(m.root, a, "p2"),
+                                     sc.ref_of(m.root, b, "p1")])
+    sc.add(m, m.root, "coincident", [sc.ref_of(m.root, b, "p1"),
+                                     sc.ref_of(m.root, a, "p2")])
+    assert [r["kind"] for r in sc.rows(m.root)].count("coincident") == 1

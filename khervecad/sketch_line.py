@@ -102,6 +102,44 @@ def _segments(item):
             for i in range(len(pts) - 1)]
 
 
+def _on_sketch_side(scene, x, y, skip, tol, along=None):
+    """(x, y) on the nearest straight side of a line, polygon or
+    rectangle of the sketch within *tol*, else None. Circles and arcs
+    are left to their own snaps (a polygon of one is not ON it). With
+    *along* "h" / "v" the point keeps its y / x: where the level or
+    upright line being drawn crosses that side."""
+    from . import face_outline, sketch_arc
+    from . import sketch_constrain_ui as scu
+    best = None
+    try:
+        items = scu._shape_items(scene)
+    except Exception:
+        return None
+    for item in items:
+        node = item.node
+        if node is skip or node.type not in ("line", "polygon", "rect") \
+                or (node.type == "line" and sketch_arc.is_arc(node)):
+            continue
+        for a, b in _segments(item):
+            if along in ("h", "v"):
+                fixed = x if along == "v" else y
+                k = 1 if along == "h" else 0     # the coordinate held
+                if abs(b[k] - a[k]) < 1e-12:
+                    continue                    # parallel to the line
+                t = (fixed - a[k]) / (b[k] - a[k])
+                if t < -1e-9 or t > 1 + 1e-9:
+                    continue
+                o = 1 - k
+                free = a[o] + t * (b[o] - a[o])
+                ex, ey = (free, y) if along == "h" else (x, free)
+            else:
+                ex, ey = face_outline._on_segment(x, y, a, b)
+            d = math.hypot(ex - x, ey - y)
+            if d <= tol and (best is None or d < best[0]):
+                best = (d, ex, ey)
+    return None if best is None else (best[1], best[2])
+
+
 def crossings(scene, skip=None):
     """[QPointF] where the sketch's shapes cross each other or the part's
     edges under the sketch (the user: snap to intersections too)."""
@@ -268,6 +306,15 @@ def snap(scene, raw, start=None, skip=None):
         if best_e is not None:
             info["edge"] = True
             return QPointF(best_e[1], best_e[2]), info
+    # ON a side of another sketch shape (SolidWorks' "On edge"): the
+    # stool's inner top line ended near the profile's slanted side and
+    # stayed free of it, so no region closed there
+    if info["angle"] in (None, "h", "v"):
+        hit = _on_sketch_side(scene, x, y, skip, _px(scene, SNAP_PX / 2),
+                              info["angle"])
+        if hit is not None:
+            info["edge"] = True
+            return QPointF(hit[0], hit[1]), info
     # line up with an existing point's x or y (the free coordinate)
     atol = _px(scene, ALIGN_PX)
     if info["angle"] != "v":
