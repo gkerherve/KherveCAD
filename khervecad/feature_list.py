@@ -72,10 +72,47 @@ def _tool(node):
         all(_tool(c) for c in node.children)
 
 
+#: the chain revolve_feature.use_axis builds round a revolve to turn it
+#: about the sketch's construction line: the revolve's inside
+_REVOLVE_AXIS = ("To the axis frame", "Clip to the axis",
+                 "Revolve about the construction line",
+                 "Revolve about the construction line (placed)")
+#: the turn a Front / Top / Right plane sketch is drawn in (view2d
+#: SketchScene._sketch_group): the sketch's plane, not a feature
+_PLANE_TURNS = ("Front sketch", "Top sketch", "Right sketch", "Side sketch")
+
+
+def is_axis_clip(node):
+    return node.type == "difference" and node.name == "Clip to the axis"
+
+
+def is_cut_operation(node):
+    return node.type == "difference" and bool(
+        node.params.get("cut_operation"))
+
+
 def is_plumbing(node):
     """Carries a feature, is not one: no row in History."""
     if node.type == "union" and node.params.get("cut_body"):
         return True                 # what a cut cuts (cut_feature)
+    # SolidWorks has one Cut-Extrude row: the Difference the Extrude
+    # window's Cut puts round the part, and the "Body" group holding the
+    # part in it, are how the cut is made (2026-12-12, the user: History
+    # read "Body ... Combine-Subtract 1", the cut above the boss it cuts)
+    if is_cut_operation(node):
+        return True
+    p = node.parent
+    if node.type == "union" and p is not None and is_cut_operation(p) \
+            and p.children and p.children[0] is node:
+        return True
+    if (node.name or "") in _REVOLVE_AXIS and node.type in (
+            "rotate", "translate", "difference"):
+        return True
+    if node.type == "translate" and p is not None and \
+            p.name == "To the axis frame":
+        return True
+    if node.type == "rotate" and (node.name or "") in _PLANE_TURNS:
+        return True
     if is_sketch_group(node):
         return any(not _flat(c) for c in node.children)
     if node.type == "difference":
@@ -113,6 +150,24 @@ def is_plumbing(node):
     if node.type == "multmatrix":
         return (node.name or "").endswith("(to the part's frame)")
     return False
+
+
+def axis_line(revolve):
+    """The construction centre line a revolve turns about (revolve_
+    feature.axis_of: the first one of its plane sketch), or None. In
+    SolidWorks it is part of the revolve's sketch."""
+    from . import slot2d
+    node = revolve.parent
+    while node is not None and not (
+            (node.type == "rotate" and (node.name or "") in _PLANE_TURNS)
+            or is_sketch_group(node)):
+        node = node.parent
+    if node is None:
+        return None
+    return next((c for c in node.children if c.type == "line"
+                 and c.params.get("modifier") == "%"
+                 and not slot2d.is_slot(c)
+                 and not c.params.get("reference")), None)
 
 
 def flatten(nodes):
@@ -176,7 +231,15 @@ def sketch_of(feature):
     for c in feature.children:
         if c.type == "regions":
             regions = regions or c
-            shapes += [k for k in c.children if _is_2d(k)]
+            from . import sketch_pattern
+            shapes += [k for k in c.children if _is_2d(k) or (
+                k.type == "for_loop" and isinstance(
+                    k.params.get(sketch_pattern.KEY), dict))]
+        elif is_axis_clip(c):
+            # a revolve turned about its construction line: the profile
+            # is inside the axis chain (revolve_feature.use_axis)
+            shapes += [k for k in c.walk() if k is not c and _is_2d(k)
+                       and not k.children and k.name != "Left of the axis"]
         elif _is_2d(c):
             shapes.append(c)
     shapes = [s for s in shapes if not sketch_section.is_section(s)]

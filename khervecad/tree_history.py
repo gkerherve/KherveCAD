@@ -103,6 +103,13 @@ def build_fixed(tree):
     # user: the planes folded under Origin could not be clicked for a
     # Mirror's plane): Material, Front / Top / Right Plane, Origin
     root = tree.invisibleRootItem()
+    if getattr(tree, "history", False):
+        # SolidWorks' FeatureManager starts with the part's name
+        part = row(root, part_name(tree), "mdi.cube-outline", "part",
+                   "The part this history builds")
+        font = part.font(0)
+        font.setBold(True)
+        part.setFont(0, font)
     text = language.tr("Material <{m}>").format(m=material_text(tree))
     mat = row(root, "Material", "mdi.texture-box", "material",
               "Right-click to set the material of every part in view")
@@ -113,6 +120,22 @@ def build_fixed(tree):
             "this plane; while Mirror asks for a plane, a click uses it")
     row(root, "Origin", "mdi.axis-arrow", "origin",
         "The origin: a click shows or hides its axes in 3D")
+
+
+def part_name(tree):
+    """The Object open in the Part tab, else the document's file name."""
+    import os
+    active = getattr(tree, "_active", None)
+    node = active() if callable(active) else None
+    if node is not None and node.name:
+        return node.name
+    try:
+        path = getattr(tree.window(), "_path", None)
+    except Exception:
+        path = None
+    if path:
+        return os.path.splitext(os.path.basename(path))[0]
+    return language.tr("Part")
 
 
 def _parts(tree):
@@ -313,6 +336,16 @@ def build_history(tree, selected):
     (feature_list.py says what gets no row)."""
     from . import feature_list
     feature_list.stamp(tree.model)
+    # a revolve's construction centre line is in its sketch, not a
+    # sketch of its own
+    tree._axis_lines = {}
+    for n in tree._top_nodes():
+        for r in n.walk():
+            if r.type == "rotate_extrude":
+                line = feature_list.axis_line(r)
+                if line is not None:
+                    tree._axis_lines[r.id] = line
+    tree._claimed = {l.id for l in tree._axis_lines.values()}
     counts = {}
     _each(tree, feature_list.ordered(tree._top_nodes()),
           tree.invisibleRootItem(), selected, counts)
@@ -344,6 +377,8 @@ def _label(node, counts):
         NODE_TYPES[node.type]["label"])
     if node.type == "symmetry":
         base = "Mirror"                # SolidWorks' name for the feature
+    if node.type == "fillet" and node.params.get("kind") == "chamfer":
+        base = "Chamfer"
     if node.type == "pattern" and isinstance(node.params.get(
             "pattern_feature"), dict):
         base = "CirPattern" if node.params.get("kind") == "polar" \
@@ -407,6 +442,8 @@ def _features(tree, node, parent_item, selected, counts):
     if tree._is_opaque(node) or node.type == "reference":
         _row(tree, node, parent_item, selected, node.name)
         return
+    if _is_2d(node) and node.id in getattr(tree, "_claimed", ()):
+        return                         # a revolve's axis: in its sketch
     if _is_2d(node) and not node.children:
         # a sketch shape nobody uses yet: a sketch of its own
         _row(tree, node, parent_item, selected, _sketch(node, counts))
@@ -414,9 +451,13 @@ def _features(tree, node, parent_item, selected, counts):
     holder, sketch = (None, [c for c in node.children if _is_2d(c)])
     if node.type in feature_list.EXTRUDES:
         holder, sketch = feature_list.sketch_of(node)
+        line = getattr(tree, "_axis_lines", {}).get(node.id)
+        if line is not None and line not in sketch:
+            sketch = sketch + [line]
     inner = [c for c in node.children if not _is_2d(c)
              and not (node.type in feature_list.EXTRUDES
-                      and c.type == "regions")]
+                      and (c.type == "regions"
+                           or feature_list.is_axis_clip(c)))]
     from . import sketch_pattern
     if sketch_pattern.loop_of(node) is node:
         # a Sketch Pattern: ONE row, the shapes it repeats under it — its
@@ -427,7 +468,12 @@ def _features(tree, node, parent_item, selected, counts):
         _features(tree, child, parent_item, selected, counts)
     item = _row(tree, node, parent_item, selected, _label(node, counts))
     under = item
-    if holder is not None and sketch:
+    if holder is None and sketch and node.type in feature_list.EXTRUDES:
+        # shapes straight under the extrude: SolidWorks still shows ONE
+        # "Sketch n" row under the feature, the shapes inside it (the
+        # first shape stands for the sketch)
+        holder, sketch = sketch[0], sketch[1:]
+    if holder is not None and (sketch or holder.category == "2d"):
         counts["Sketch"] = counts.get("Sketch", 0) + 1
         # SolidWorks' "(-)" on an under defined sketch; the tooltip says
         # what it is held by and how it can still move (sketch_lock)
@@ -476,12 +522,15 @@ def _rollback_bar(tree):
             at = i
             break
     if at is None:
-        return
+        at = root.childCount()        # SolidWorks: below the last feature
+        tip = ("Rollback bar — right-click a feature ▸ Roll back to "
+               "here to see the part as it was before the next one")
+    else:
+        tip = ("Everything below is rolled back — right-click a row ▸ "
+               "Roll forward to bring it back")
     bar = QTreeWidgetItem()
     bar.setText(0, "━━━━  " + language.tr("Rollback") + "  ━━━━")
     bar.setData(0, ROLE_FIXED, "rollback")
-    bar.setToolTip(0, language.tr(
-        "Everything below is rolled back — right-click a row ▸ Roll "
-        "forward to bring it back"))
+    bar.setToolTip(0, language.tr(tip))
     bar.setFlags(Qt.ItemIsEnabled)
     root.insertChild(at, bar)
