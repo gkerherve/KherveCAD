@@ -769,6 +769,22 @@ def _separator(parent):
     return line
 
 
+def _left_tabs_style(parent):
+    """The application's style with SH_TabBar_Alignment = left."""
+    from PyQt5.QtWidgets import QApplication, QProxyStyle, QStyle
+
+    class LeftTabs(QProxyStyle):
+        def styleHint(self, hint, option=None, widget=None, data=None):
+            if hint == QStyle.SH_TabBar_Alignment:
+                return int(Qt.AlignLeft)
+            return super().styleHint(hint, option, widget, data)
+    # a fresh base style: QProxyStyle takes ownership of the one given
+    name = QApplication.style().objectName() or "Fusion"
+    style = LeftTabs(name)
+    style.setParent(parent)
+    return style
+
+
 class Ribbon(QWidget):
     """Tabs of panels over (Fusion) or above (SolidWorks) their tabs."""
 
@@ -791,6 +807,11 @@ class Ribbon(QWidget):
         outer.setSpacing(0)
 
         self.tabs = QTabBar(self)
+        # the tabs start at the left of their bar: macOS centres a
+        # QTabBar's tabs, and beside undo / Rebuild they floated in the
+        # middle of the top row (2026-12-12, the user)
+        self.tabs._left_style = _left_tabs_style(self.tabs)
+        self.tabs.setStyle(self.tabs._left_style)
         self.tabs.setObjectName("ribbonTabs")
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)

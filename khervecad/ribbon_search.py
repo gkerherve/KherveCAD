@@ -67,6 +67,11 @@ def matches(items, text):
 
 
 class SearchBox(QLineEdit):
+    def sizeHint(self):
+        hint = super().sizeHint()
+        hint.setWidth(220)
+        return hint
+
     def __init__(self, ribbon):
         super().__init__(ribbon)
         self.ribbon = ribbon
@@ -76,7 +81,11 @@ class SearchBox(QLineEdit):
         art = icons.icon("mdi.magnify", "#6e6e6e")
         if not art.isNull():
             self.addAction(art, QLineEdit.LeadingPosition)
-        self.setFixedWidth(220)
+        # 220 wide when there is room, down to 120 in a narrow window
+        # so the tabs beside it keep theirs (2026-12-12, the user: the
+        # tabs ended "‹Sur" in a half-screen window)
+        self.setMinimumWidth(120)
+        self.setMaximumWidth(220)
         self.setToolTip(language.tr(
             "Type a command (blueprint, fillet, loft…) to see which tab "
             "and panel it is on; pick it to jump there."))
