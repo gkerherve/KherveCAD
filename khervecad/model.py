@@ -1199,6 +1199,11 @@ class CadNode:
             if p["chamfer"]:
                 return (f"offset(delta={fmt(p['radius'])}, "
                         f"chamfer=true)")
+            if p.get("delta"):
+                return f"offset(delta={fmt(p['radius'])})"
+            if p.get("segments"):
+                return (f"offset(r={fmt(p['radius'])}, "
+                        f"$fn={fmt(p['segments'])})")
             return f"offset(r={fmt(p['radius'])})"
         if t == "projection":
             return f"projection(cut = {fmt(bool(p.get('cut', False)))})"

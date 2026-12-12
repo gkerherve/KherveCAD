@@ -1337,12 +1337,20 @@ def _b_rotate_extrude(parser, positional, named):
 
 def _b_offset(parser, positional, named):
     if "delta" in named:
-        return CadNode("offset", "Offset", dict(
-            radius=_num(named["delta"]),
-            chamfer=flag(parser, named.get("chamfer", False))))
-    return CadNode("offset", "Offset", dict(
-        radius=_num(_get(positional, named, 0, "r", default=1.0), 1.0),
-        chamfer=False))
+        params = dict(radius=_num(named["delta"]),
+                      chamfer=flag(parser, named.get("chamfer", False)))
+        if not params["chamfer"]:
+            params["delta"] = True      # sharp corners, written back as delta
+        return CadNode("offset", "Offset", params)
+    r = _num(_get(positional, named, 0, "r", default=1.0), 1.0)
+    params = dict(radius=r, chamfer=False)
+    # the rounded corners' segments: $fn (or $fa / $fs) on the call or in
+    # scope, schema-only so a plain offset(r) stays byte-identical
+    fn = _segments(parser, named, abs(r) if isinstance(r, float) else None,
+                   None)
+    if fn is not None:
+        params["segments"] = fn
+    return CadNode("offset", "Offset", params)
 
 
 def _b_projection(parser, positional, named):

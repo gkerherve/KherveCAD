@@ -626,6 +626,10 @@ def collect_outlines(node: CadNode, env=None):
     if node.type == "offset":
         child_outlines = _children_outlines(node, env)
         r = rv(node.params["radius"], env)
+        if not node.params.get("chamfer") and \
+                not node.params.get("delta"):  # offset(r): round joins
+            segs = rv(node.params.get("segments", 0) or 0, env, 0)
+            return [_offset_keeping(o, r, segs) for o in child_outlines]
         return [_offset_keeping(o, r) for o in child_outlines]
     if node.type == "difference":
         return _difference_outlines(node, env)
@@ -653,8 +657,31 @@ def collect_outlines(node: CadNode, env=None):
         return scadlang.outlines(node, env)
     if node.type in _TRANSFORMS_2D:
         return _transformed_outlines(node, env)
-    outlines.extend(_children_outlines(node, env))
+    loops = _children_outlines(node, env)
+    if node.type in ("component", "union"):
+        loops = _placed_outlines(node, loops, env)
+    outlines.extend(loops)
     return outlines
+
+
+def _placed_outlines(node, loops, env):
+    """A Group's / Object's own x, y and rz applied to the 2D content it
+    holds. The importer folds `translate([10, 0]) S();` into the Object's
+    placement when S is first called inside an extrusion, and the preview
+    dropped it: a rotate_extrude of that section turned about its own
+    middle (the candlestick's bars came out 1.9 % light)."""
+    def val(key):
+        try:
+            return float(rv(node.params.get(key, 0.0), env, 0.0))
+        except (TypeError, ValueError):
+            return 0.0
+    x, y, rz = val("x"), val("y"), val("rz")
+    if not (x or y or rz):
+        return loops
+    m = mat_mul(mat_translate(x, y, 0.0), mat_rotate(0.0, 0.0, rz))
+    return [[(m[0][0] * px + m[0][1] * py + m[0][3],
+              m[1][0] * px + m[1][1] * py + m[1][3]) for px, py in o]
+            for o in loops]
 
 
 #: OpenSCAD statements whose 2D outlines scadlang works out
@@ -771,11 +798,62 @@ def _distinct(outline):
     return out
 
 
-def _offset_keeping(outline, r):
-    """Offset that grows a solid and shrinks a hole alike."""
+def _offset_keeping(outline, r, round_segments=None):
+    """Offset that grows a solid and shrinks a hole alike. With
+    *round_segments* (not None) it is OpenSCAD's offset(r): corners the
+    offset moves away from are arcs (0 = OpenSCAD's $fa / $fs fragments
+    for r), the others stay sharp."""
+    if round_segments is not None:
+        if polygon_area(outline) >= 0:
+            return offset_round(outline, r, round_segments)
+        return offset_round(ensure_ccw(outline), -r, round_segments)[::-1]
     if polygon_area(outline) >= 0:
         return offset_outline(outline, r)
     return offset_outline(ensure_ccw(outline), -r)[::-1]
+
+
+def offset_round(points, r, segments=0):
+    """offset(r) of a counter-clockwise outline: each edge moved r along
+    its outward normal, joined by an arc round the vertex where the
+    edges part (a convex corner growing, a reflex one shrinking) and by
+    the mitre where they meet. *segments* is the full-circle count ($fn);
+    0 = OpenSCAD's default fragments for r ($fa 12, $fs 2)."""
+    pts = ensure_ccw(points)
+    n = len(pts)
+    if n < 3 or not r:
+        return list(pts)
+    segs = int(segments or 0)
+    if segs < 3:
+        segs = int(math.ceil(max(min(30.0, abs(r) * 2 * math.pi / 2.0), 5)))
+    step = 2 * math.pi / segs
+    out = []
+    for i in range(n):
+        px, py = pts[i - 1]
+        cx, cy = pts[i]
+        qx, qy = pts[(i + 1) % n]
+        l1 = math.hypot(cx - px, cy - py) or 1.0
+        l2 = math.hypot(qx - cx, qy - cy) or 1.0
+        n1 = ((cy - py) / l1, (px - cx) / l1)      # outward normals (CCW)
+        n2 = ((qy - cy) / l2, (cx - qx) / l2)
+        turn = (cx - px) * (qy - cy) - (cy - py) * (qx - cx)   # > 0 convex
+        if (turn > 0) == (r > 0) and abs(turn) > 1e-12 * l1 * l2:
+            a1 = math.atan2(n1[1], n1[0])
+            sweep = math.atan2(n1[0] * n2[1] - n1[1] * n2[0],
+                               n1[0] * n2[0] + n1[1] * n2[1])
+            k = max(1, int(math.ceil(abs(sweep) / step - 1e-9)))
+            for j in range(k + 1):      # r < 0: the arc lies on -n
+                a = a1 + sweep * j / k
+                out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+            continue
+        bx, by = n1[0] + n2[0], n1[1] + n2[1]
+        lb = math.hypot(bx, by)
+        if lb < 1e-9:
+            out.append((cx + r * n1[0], cy + r * n1[1]))
+            continue
+        dot = (n1[0] * bx + n1[1] * by) / lb
+        scale = r / max(dot, 0.1)
+        out.append((cx + bx / lb * scale, cy + by / lb * scale))
+    return out
 
 
 def _difference_outlines(node, env):
