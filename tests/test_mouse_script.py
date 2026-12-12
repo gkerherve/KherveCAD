@@ -400,3 +400,20 @@ def test_zoom_closes_in_notch_by_notch_on_a_point(setup):
     assert v3.distance == pytest.approx(before * 0.87 ** 4, rel=1e-3)
     q1 = v3._project(*v3._camera(), spot)
     assert abs(q1[0] - q0[0]) < 3 and abs(q1[1] - q0[1]) < 3
+
+
+def test_type_takes_value_as_well_as_text(setup):
+    """A Circular Pattern's count given as {value: 3} typed nothing and
+    reported nothing (2026-12-12): `value` is read like `text`, and a
+    type with neither is refused."""
+    _win, ex = setup
+    out = ex.execute("mouse_script", {"steps": BOSS[:-3], "speed": 0})
+    assert out["completed"], out.get("stopped")
+    bad = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "type", "field": "height"}]})
+    assert not bad["completed"] and "text" in bad["steps"][0]["error"]
+    done = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "type", "field": "height", "value": 30}, {"do": "ok"}]})
+    assert done["completed"], done.get("stopped")
+    assert ex.execute("mass_properties", {})["volume_mm3"] == \
+        pytest.approx(88 * 50 * 30, rel=1e-6)

@@ -995,7 +995,10 @@ class Player:
         return None
 
     def _type(self, step):
-        text = str(step.get("text", ""))
+        text = step.get("text", step.get("value"))
+        if text is None:
+            raise ScriptError("type needs `text` (what to type)")
+        text = str(text)
         if step.get("field") is None:
             widget = QApplication.focusWidget()
             if widget is None:
