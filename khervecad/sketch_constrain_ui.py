@@ -338,6 +338,7 @@ def drop(scene):
     scene._con_rim = {}
     scene._con_origin_first = False
     scene._con_hover = None
+    scene._con_slot_side = None
     scene.update()
 
 
@@ -1098,6 +1099,29 @@ def _smart(first, second):
     return None
 
 
+def _slot_side(scene, hit, scene_pos):
+    """+1 / -1: which straight side of a SLOT a centre-line pick was
+    clicked on (its outline, a half width off the line), else None."""
+    if hit is None or hit[1] != "l" or hit[0].type != "line":
+        return None
+    from . import slot2d
+    node = hit[0]
+    if not slot2d.is_slot(node):
+        return None
+    try:
+        r = float(node.params.get("width", 0)) / 2.0
+    except (TypeError, ValueError):
+        return None
+    a, b = sc._point(node, "p1", {}), sc._point(node, "p2", {})
+    p = _frame_xy(scene, node, scene_pos)
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dy) or 1.0
+    off = ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / L
+    if r <= 0 or abs(off) < r / 2.0:
+        return None                     # on the centre line itself
+    return 1 if off > 0 else -1
+
+
 def _near_origin(scene, pos):
     """Is the click on the sketch's origin (within face_outline.SNAP_PX)?"""
     import math
@@ -1326,6 +1350,7 @@ def dimension_press(scene, event):
         made = _smart(hit, None)
         if made is None:
             picks.append(hit)
+            scene._con_slot_side = _slot_side(scene, hit, event.scenePos())
             scene.status.emit(
                 "Dimension: click a second line or point — or anywhere "
                 "empty for this one's length." if hit[2] == "line" else
@@ -1371,6 +1396,15 @@ def dimension_press(scene, event):
                               "other one.")
             return
         made = _smart(first, hit)
+        sides = getattr(scene, "_con_slot_side", None)
+        side = _slot_side(scene, hit, event.scenePos())
+        if sides is not None and side is not None and \
+                hit[:2] == first[:2] and sides * side < 0:
+            # a slot's two straight sides: its WIDTH, the Ø of its round
+            # end (SolidWorks; 2026-12-12, the slot mount's 80 came out a
+            # driven length of the centre line)
+            made = ("diameter", [(first[0], "a1", "circle")])
+    scene._con_slot_side = None
     rim = getattr(scene, "_con_rim", {})
     drop(scene)
     if made is None:
