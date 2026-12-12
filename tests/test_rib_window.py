@@ -102,3 +102,25 @@ def test_history_calls_a_rib_rib(win):
         it += 1
     assert "Rib 1" in rows, rows
     assert not any(r.startswith("Boss-Extrude") for r in rows), rows
+
+
+def test_rib_button_on_a_rib_edits_it(win):
+    _rib_sketch(win)
+    panel = _press_rib(win)
+    QTest.mouseClick(panel.ok, Qt.LeftButton)
+    QTest.qWait(100)
+    rib = _rib(win)
+    win.builder.active_tree().select_nodes([rib])
+    QTest.qWait(50)
+    panel = _press_rib(win)               # SolidWorks' Edit Feature
+    panel.fields["thickness"].setValue(4)
+    QTest.qWait(50)
+    assert rib.params["height"] == 4
+    QTest.mouseClick(panel.cancel, Qt.LeftButton)     # back as it was
+    QTest.qWait(100)
+    assert _rib(win) is rib and rib.params["height"] == 10
+    panel = _press_rib(win)
+    panel.fields["thickness"].setValue(12)
+    QTest.mouseClick(panel.ok, Qt.LeftButton)
+    QTest.qWait(100)
+    assert _rib(win) is rib and rib.params["height"] == 12

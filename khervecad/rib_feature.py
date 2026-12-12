@@ -272,6 +272,9 @@ def open_panel(window, rib, group=None, had=None):
         except RuntimeError:
             pass
     model = window.model
+    # editing a rib already made: Cancel puts these back
+    was = (float(rib.params.get("height", THICKNESS)), side_of(rib)) \
+        if had is None and group is None else None
 
     def ok():
         panel.hide()
@@ -280,6 +283,10 @@ def open_panel(window, rib, group=None, had=None):
     def cancel():
         panel.hide()
         window._rib_panel = None
+        if was is not None:
+            set_thickness(model, rib, was[0])
+            set_side(model, rib, was[1])
+            return
         if rib.parent is not None:
             set_side(model, rib, "both")
             if not sketch_regions.take_back(model, rib):
@@ -365,6 +372,8 @@ def start(window):
         nodes = []
     from . import face_sketch
     for n in nodes:
+        if is_rib(n):                      # SolidWorks' Edit Feature
+            return open_panel(window, n) and n
         group = face_sketch.group_of(n) or (n if n.children else None)
         if group is not None and _lines(group):
             had = {n.id: dict(n.params) for n in group.children}
