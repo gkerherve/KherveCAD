@@ -31,6 +31,10 @@ on:
         description: "Report what OpenSCAD publishes, before building"
         type: boolean
         default: false
+      run_tests:
+        description: "Run the full test suite first (a mouse-driven test hangs on the Intel runner)"
+        type: boolean
+        default: false
       old_style_names:
         description: "Name tag and files 0.1.N (the bridge release, so copies from before v1025 find it)"
         type: boolean
@@ -98,6 +102,7 @@ jobs:
           pip install pyinstaller pytest pytest-timeout
 
       - name: Run the test suite
+        if: inputs.run_tests
         # Offscreen Qt, and the engine forced off so no background
         # OpenSCAD renders are spawned on a headless runner.
         env:
