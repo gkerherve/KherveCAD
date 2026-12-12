@@ -447,3 +447,17 @@ def test_the_entities_box_shows_all_of_its_text():
     panel.cancel.click() if hasattr(panel, "cancel") else None
     w._dirty = False
     w.close()
+
+
+def test_ends_a_solver_left_a_millionth_apart_still_join():
+    """The EL bracket, 2026-12-12: after Smart Dimensions a fillet ended at
+    y 21.999999 and its line at 22.0, and every pick after it was refused
+    ("select lines and arcs that join end to end")."""
+    from khervecad import sketch_offset as so
+    m, g = _model()
+    a, b, c = _wall(m, g)
+    b.params.update(x1=28.0000004, y1=52.9999991)
+    c.params.update(x1=45.9999993, y1=71.0000008)
+    assert so.chain([a, b, c]) is not None
+    new = so.offset(m, [a, b, c], 12, side=1, cap=True)
+    assert len([n for n in new if n.type == "line"]) == 5

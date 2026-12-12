@@ -21,6 +21,8 @@ from . import language
 
 TOOL = "sk_offset"
 JOIN = 1e-6
+#: chain ends this close (mm) are the same point
+MEET = 1e-4
 
 
 def _p(node):
@@ -40,6 +42,18 @@ def chain(shapes):
     segs = [_p(s) for s in shapes if s.type == "line"]
     if not segs:
         return None
+    # ends the sketch solver left a millionth apart are one point (the
+    # EL bracket's fillets, 2026-12-12): snap each end to the first end
+    # within MEET of it, so the keys below agree
+    reps = []
+    for s in segs:
+        for i in (0, 2):
+            for rx, ry in reps:
+                if abs(s[i] - rx) <= MEET and abs(s[i + 1] - ry) <= MEET:
+                    s[i], s[i + 1] = rx, ry
+                    break
+            else:
+                reps.append((s[i], s[i + 1]))
     count = {}
     for s in segs:
         for k in (_key(s[0], s[1]), _key(s[2], s[3])):
