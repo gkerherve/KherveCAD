@@ -371,6 +371,7 @@ def _is_2d(node):
 
 
 def _label(node, counts):
+    import re
     from .model import NODE_TYPES
     from .interface_names import tree_base
     base = tree_base(node.type) or FEATURE.get(node.type) or language.tr(
@@ -390,10 +391,14 @@ def _label(node, counts):
         if extrude_panel.is_cut(node):
             base = {"Boss-Extrude": "Cut-Extrude",
                     "Revolve": "Cut-Revolve"}.get(base, base)
+    from . import rib_feature
+    if rib_feature.is_rib(node):
+        base = "Rib"                   # SolidWorks' Rib1, not a boss
     counts[base] = counts.get(base, 0) + 1
     shown = "%s %d" % (language.tr(base), counts[base])
+    if base == "Rib" and re.fullmatch(r"Rib\d+", node.name or ""):
+        return shown
     plain = NODE_TYPES[node.type]["label"]
-    import re
     default = any(re.fullmatch(re.escape(p) + r"( \d+)?", node.name or "")
                   for p in (plain, language.tr(plain)))
     if node.name and not default and node.name not in _AUTO_NAMES:

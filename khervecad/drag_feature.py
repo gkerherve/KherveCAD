@@ -58,8 +58,13 @@ def set_direction(model, ext, down):
         mir = model.wrap_nodes([ext], "mirror")
         mir.params.update(x=0.0, y=0.0, z=1.0)
         mir.params[REVERSE] = True
+        # the wrap already rebuilt the trees and numbered it as a feature
+        # of its own: it is this extrude's setting ("Mirror 1" stayed in
+        # History, 2026-12-12)
+        mir.params.pop("feature_order", None)
         model.rename(mir, "Reverse direction")
         model.node_changed.emit(mir)
+        model.structure_changed.emit()
     elif not down and mir is not None:
         model.ungroup(mir)
 

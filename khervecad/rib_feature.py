@@ -229,6 +229,7 @@ def make(window, group, thickness=THICKNESS):
     ext.name = _next_name(model)
     model.node_changed.emit(reg)
     model.node_changed.emit(ext)
+    model.structure_changed.emit()    # History: "Rib 1", not a boss
     return ext
 
 

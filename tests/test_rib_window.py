@@ -86,3 +86,19 @@ def test_rib_window_cancel_removes_the_rib(win):
     QTest.qWait(150)
     assert _rib(win) is None
     assert _volume(win) == pytest.approx(before, rel=1e-6)
+
+
+def test_history_calls_a_rib_rib(win):
+    from PyQt5.QtWidgets import QTreeWidgetItemIterator
+    _rib_sketch(win)
+    win.builder.set_history(True)
+    panel = _press_rib(win)
+    QTest.mouseClick(panel.ok, Qt.LeftButton)
+    QTest.qWait(150)
+    tree = win.builder.active_tree()
+    it, rows = QTreeWidgetItemIterator(tree), []
+    while it.value() is not None:
+        rows.append(it.value().text(0))
+        it += 1
+    assert "Rib 1" in rows, rows
+    assert not any(r.startswith("Boss-Extrude") for r in rows), rows
