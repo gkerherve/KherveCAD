@@ -37,6 +37,9 @@ from . import bakedkit
 #: about 72° from flat)
 SIDE_NZ = 0.3
 MAX_ANGLE = 45.0
+#: no vertex moves more than this many times its own draft offset (a
+#: box corner needs sqrt 2, a facet of a 16-sided cylinder 1.02)
+MAX_STRETCH = 3.0
 _DEFAULTS = {"angle": 3.0, "neutral": "bottom", "pick": []}
 
 
@@ -140,6 +143,15 @@ def draft_tris(tris, angle, neutral="bottom", picks=()):
         else:                                  # one direction only
             k = a11 + a22
             dx, dy = (b1 / k, b2 / k) if k > 1e-12 else (0.0, 0.0)
+        if math.hypot(dx, dy) > MAX_STRETCH * abs(d):
+            # nearly parallel faces wanting different moves (a sliver of
+            # a boolean, a fillet's facet beside a wall): the exact
+            # solve flew off by metres (the Round Spacer, 2026-12-12) —
+            # move along the drafted faces' mean normal instead
+            mx = sum(nx for nx, _ny, dr in lst if dr)
+            my = sum(ny for _nx, ny, dr in lst if dr)
+            m = math.hypot(mx, my)
+            dx, dy = (mx / m * d, my / m * d) if m > 1e-12 else (0.0, 0.0)
         moved[key] = (key[0] + dx, key[1] + dy, key[2])
     out = []
     for t in tris:
