@@ -277,6 +277,15 @@ def start(window, kind):
     window._feature_pick = dict(kind=kind, label=label, parts=parts,
                                 sketches=sketches, items=items,
                                 regions_ok=regions_ok)
+    chosen = getattr(window, "_tree_planes", None) or {}
+    chosen = [p for p in chosen.get("planes") or ()
+              if p in cut_feature.PLANE_NORMALS]
+    if len(chosen) == 1:
+        # a Front / Top / Right row selected in the tree IS the choice, as
+        # in SolidWorks (Revolved Boss ignored it and asked for a click)
+        window._tree_planes = None
+        _use_plane(window, window._feature_pick, chosen[0])
+        return True
     choice_preview.start(window, parts=parts, items=items)
     view = window.view3d
     if not getattr(window, "_feature_release_hook", False):

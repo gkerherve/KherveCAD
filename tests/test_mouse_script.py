@@ -332,3 +332,25 @@ def test_a_click_near_another_point_zooms_instead_of_snapping(setup):
              abs(n.params["y1"] - n.params["y2"]) < 0.5]
     assert len(lines) == 2 and not short, [n.params for n in lines]
     assert abs(lines[1].params["y2"] - 3) < 0.01
+
+
+def test_revolved_boss_takes_the_plane_selected_in_the_tree(setup,
+                                                            monkeypatch):
+    # SolidWorks: select Front Plane, press Revolved Boss — the sketch
+    # opens on it (it asked for a plane click with Planes switched off)
+    from PyQt5.QtCore import QSettings
+    win, ex = setup
+    from khervecad import sketch_choice
+    monkeypatch.setattr(sketch_choice, "ask_hook", None)   # the app's way
+    QSettings("Kherve", "KherveCAD").setValue("tree/history", True)
+    out = ex.execute("mouse_script", {"steps": BOSS, "speed": 0})
+    assert out["completed"], out.get("stopped")
+    steps = [{"do": "tree", "name": "Front Plane"},
+             {"do": "tab", "name": "Features"},
+             {"do": "press", "button": "rotate_extrude"}]
+    out = ex.execute("mouse_script", {"steps": steps, "speed": 0})
+    assert out["completed"], out.get("stopped")
+    names = [n.name for n in win.model.root.walk()]
+    assert any(n.startswith("Sketch on Front") for n in names), (
+        names, out["steps"], win.statusBar().currentMessage(),
+        getattr(win, "_tree_planes", None))
