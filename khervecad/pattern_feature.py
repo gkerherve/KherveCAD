@@ -468,6 +468,11 @@ def set_nodes(window, nodes):
     st = window._pattern_state
     if st.get("editing"):
         return                       # (the pattern being changed keeps them)
+    # a Cut row clicked in the tree stands for its hole, as the MCP
+    # pattern: the part with its hole turned four times filled every
+    # hole again (2026-12-12, the hex quad plate's R90 cuts by mouse)
+    from .feature_mcp import _cut_tool
+    nodes = [_cut_tool(n) for n in nodes]
     if [n.id for n in nodes] == [n.id for n in st["nodes"]]:
         return
     _unmake(window)

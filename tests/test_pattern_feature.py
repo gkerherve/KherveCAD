@@ -189,3 +189,26 @@ def test_the_original_and_the_copies_are_selected_apart(win):
     lo, hi, n_copies = xs(pat)
     assert n_copies == 3 * n_one                     # the 3 copies only
     assert lo == pytest.approx(-60, abs=1e-6)
+
+
+def test_a_cut_row_clicked_in_the_tree_patterns_its_hole(app):
+    """A Cut-Extrude row clicked while the window is open copies the
+    hole, not the part with its hole (2026-12-12, the hex quad plate:
+    four turned plates filled each other's R90 cuts back in)."""
+    w = MainWindow()
+    w.resize(1200, 800)
+    w.show()
+    code = ('difference() { cylinder(h = 10, r = 50, $fn = 64);'
+            ' translate([60, 0, -1]) cylinder(h = 12, r = 20, $fn = 32); }')
+    McpToolExecutor(w).execute("apply_code", {"code": code})
+    diff = next(n for n in w.model.root.walk() if n.type == "difference")
+    diff.name = "Extruded Cut"
+    tool = diff.children[1]
+    panel = pf.start(w, pf.CIRCULAR)
+    pf.tree_selected(w, [diff])
+    assert w._pattern_state["nodes"] == [tool]
+    panel.ok.click()
+    pat = next(n for n in w.model.root.walk() if n.type == "pattern")
+    assert pat.parent is diff
+    w._dirty = False
+    w.close()
