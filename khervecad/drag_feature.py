@@ -486,6 +486,11 @@ class DragFeature:
             if ext.type == "linear_extrude":
                 set_direction(model, ext, False)
                 if self.created:
+                    from . import extrude_panel
+                    if extrude_panel.operation_of(ext) == "cut":
+                        # its Difference (and Body union) go first — left,
+                        # they cut the sketch's circles out of the part
+                        extrude_panel.set_operation(model, ext, "join")
                     shape = ext.children[0] if ext.children else None
                     model.ungroup(ext)
                     from . import sketch_regions

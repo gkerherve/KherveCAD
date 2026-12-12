@@ -264,6 +264,10 @@ def set_from(model, ext, mode, distance=None):
 OPERATIONS = [("join", "Boss (add)"), ("cut", "Cut (remove)")]
 #: the Difference an Operation ▸ Cut made, so Boss can undo it
 CUT_KEY = "cut_operation"
+#: what a cut made on its way (a Body union, a plane turn, a "Sketch
+#: place"), so going back to a boss — Cancel — takes exactly that away
+BODY_KEY = "cut_made_body"
+MADE_KEY = "cut_made_group"
 
 
 def operation_of(ext):
@@ -329,6 +333,7 @@ def _own_plane_group(model, ext, holder):
     twin = model.add_node("rotate", {k: plane.params.get(k)
                                      for k in ("x", "y", "z")},
                           parent=scope, name=plane.name)
+    twin.params[MADE_KEY] = True
     model.move_node(branch, twin, 0)
     return _holder(ext)
 
@@ -355,6 +360,7 @@ def _lift_reused(model, ext):
     holder = model.add_node("multmatrix", {"matrix": [
         [round(float(mat[r][c]), 9) for c in range(4)] for r in range(4)]},
         parent=scope, name="Sketch place (%s)" % reg.params["sketch_of"])
+    holder.params[MADE_KEY] = True
     model.move_node(ext, holder, 0)
 
 
@@ -379,6 +385,7 @@ def set_operation(model, ext, op):
             if body is None:
                 return False
             model.rename(body, "Body")
+            body.params[BODY_KEY] = True
         parent = body.parent
         if parent.children.index(body) > parent.children.index(holder):
             model.move_node(holder, parent, parent.children.index(body))
@@ -402,12 +409,33 @@ def set_operation(model, ext, op):
                     not holder.params.get(face_sketch.ON_PLANE):
                 model.set_param(ext, "reverse", True)
         return True
-    diff = holder.parent
-    if diff is not None and diff.params.get(CUT_KEY):
-        model.set_param(ext, "extent", "")
-        model.ungroup(diff)
-        return True
-    return False
+    # back to a boss: undo what the cut wrapped, wherever the sketch went
+    # since (Cancel of a cut by mouse left the Difference with the post
+    # inside it, cut away: the Light Mount, 2026-12-12)
+    diff = ext.parent
+    while diff is not None and not diff.params.get(CUT_KEY):
+        diff = diff.parent
+    if diff is None:
+        return False
+    model.set_param(ext, "extent", "")
+    kids = list(diff.children)
+    model.ungroup(diff)
+    for kid in kids:
+        if kid.params.get(BODY_KEY) and kid.parent is not None:
+            model.ungroup(kid)
+    drop_empty_made(model)
+    return True
+
+
+def drop_empty_made(model):
+    """Remove the groups a cut made for its sketch (its own plane turn,
+    a "Sketch place") once they hold nothing."""
+    gone = [n for n in model.root.walk()
+            if n.params.get(MADE_KEY)
+            and not n.children and n.parent is not None]
+    for n in gone:
+        model.remove_node(n)
+    return len(gone)
 
 
 #: a main plane's sketch group turn (view2d.SketchScene.SKETCH_TURNS)
