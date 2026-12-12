@@ -13,7 +13,9 @@ one (QSettings ``ribbon/flyout/<head>``).
 
 The OpenSCAD-only tools (primitives, loops, hull, minkowski, multmatrix,
 the OpenSCAD 2D shapes...) leave the SolidWorks Features and Sketch tabs
-for an OpenSCAD tab of their own (`MOVED_ACTIONS`, ribbon.SW_MOVED).
+for a "Primitives & code" tab of their own, hidden until ticked, one
+named flyout a family; Cube, Sphere, Cylinder... are also one
+"Primitives" flyout on Features (`MOVED_ACTIONS`, ribbon.SW_MOVED).
 Classic and Fusion layouts are unchanged.
 """
 from PyQt5.QtCore import QPointF, QSettings, QTimer
@@ -64,6 +66,19 @@ FLYOUTS = [
                 "ref_plane_angle", "ref_plane_parallel"], None),
     ("axes", ["ref_axis", "ref_axis_planes"], None),
     ("sketch3d", ["ref_sketch3d", "ref_up_to_face"], None),
+    # Primitives & code tab: one named flyout a family (2026-12-12, the
+    # user); "primitives" is also the Features tab's Primitives button
+    ("primitives", ["cube", "sphere", "cylinder", "capsule", "ellipsoid",
+                    "rounded_box", "polyhedron_solid", "loft", "curve"],
+     "Primitives"),
+    ("scad_features", ["hole", "thread", "gear", "knurl", "textured",
+                       "sheet_metal"], "Mechanical"),
+    ("logic", ["for_loop", "while_loop", "if_else", "pattern", "scatter",
+               "intersection_for", "let"], "Loops & logic"),
+    ("scad_ops", ["resize", "multmatrix", "render", "hull", "minkowski"],
+     "Operations"),
+    ("shapes2d", ["star", "rounded_polygon", "bezier_shape", "svg_path",
+                  "honeycomb"], "2D shapes"),
 ]
 _HEAD_OF = {m: head for head, members, _c in FLYOUTS for m in members}
 _CAPTION = {head: caption for head, _m, caption in FLYOUTS}

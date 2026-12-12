@@ -42,7 +42,7 @@ def _shown(rb):
 def test_the_usual_tabs_show_and_the_rest_are_a_tick_away(win):
     rb = win.ribbon
     assert _shown(rb) == ["features", "sketch", "surface", "sheetmetal",
-                          "inspect", "openscad", "library", "publish"]
+                          "inspect", "library", "publish"]
     menu = ribbon_tabs.menu(rb)
     ticks = {a.text(): a for a in menu.actions() if a.isCheckable()}
     assert not ticks["Sculpt"].isChecked() and ticks["Features"].isChecked()

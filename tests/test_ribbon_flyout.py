@@ -50,12 +50,16 @@ def test_the_tabs_hold_far_fewer_buttons(setup):
     features = _shown(_run(ex, [{"do": "tab", "name": "Features"}]))
     sketch = _shown(_run(ex, [{"do": "tab", "name": "Sketch"}]))
     assert len(features) <= 40 and len(sketch) <= 42
-    for gone in ("cube", "for_loop", "hull", "multmatrix", "rect_center",
-                 "con_parallel"):
+    for gone in ("for_loop", "hull", "multmatrix", "rect_center",
+                 "con_parallel", "sphere"):
         assert gone not in features + sketch
-    scad = _shown(_run(ex, [{"do": "tab", "name": "OpenSCAD"}]))
-    for here in ("cube", "for_loop", "hull", "multmatrix", "star"):
+    scad = _shown(_run(ex, [{"do": "tab", "name": "Primitives & code"}]))
+    # one named flyout a family: Primitives, Mechanical, Loops & logic,
+    # Operations, 2D shapes
+    for here in ("cube", "hole", "for_loop", "resize", "star"):
         assert here in scad
+    for gone in ("sphere", "while_loop", "hull", "honeycomb"):
+        assert gone not in scad                   # inside the flyouts
 
 
 def test_a_variant_is_picked_from_its_flyout_and_stays_shown(setup):
@@ -75,3 +79,61 @@ def test_a_variant_is_picked_from_its_flyout_and_stays_shown(setup):
     head = [b for b in win.findChildren(ribbon_flyout.FlyoutButton)
             if b.head == "rect"]
     assert head and head[0].defaultAction().data() == "rect_center"
+
+
+def _flyout(win, head):
+    from khervecad import ribbon_flyout
+    found = [b for b in win.findChildren(ribbon_flyout.FlyoutButton)
+             if b.head == head and b.isVisible()]
+    assert found, head
+    return found[0]
+
+
+def test_features_has_one_primitives_flyout(setup):
+    win, ex = setup
+    _run(ex, [{"do": "tab", "name": "Features"}])
+    b = _flyout(win, "primitives")
+    assert b.text().replace("\n", " ") == "Primitives"
+    keys = [a.data() for a in b.members()]
+    assert keys[:3] == ["cube", "sphere", "cylinder"]
+    assert "loft" not in keys and "for_loop" not in keys
+    # a variant from the arrow's menu makes the part
+    out = _run(ex, [{"do": "press", "button": "sphere"}])
+    assert out["completed"], out.get("stopped")
+    assert any(n.type == "sphere" for n in win.model.root.walk())
+
+
+def test_primitives_and_code_tab_names_every_family(setup):
+    win, ex = setup
+    _run(ex, [{"do": "tab", "name": "Primitives & code"}])
+    names = {h: _flyout(win, h).text().replace("\n", " ").replace("&&", "&")
+             for h in ("primitives", "scad_features", "logic", "scad_ops",
+                       "shapes2d")}
+    assert names == {"primitives": "Primitives",
+                     "scad_features": "Mechanical",
+                     "logic": "Loops & logic", "scad_ops": "Operations",
+                     "shapes2d": "2D shapes"}
+
+
+def test_primitives_and_code_starts_hidden(app):
+    from PyQt5.QtCore import QSettings
+    from khervecad import ribbon_tabs
+    s = QSettings("Kherve", "KherveCAD")
+    old = s.value(ribbon_tabs.SETTING), s.value(ribbon_tabs._ADDED)
+    try:
+        s.remove(ribbon_tabs.SETTING)
+        assert "openscad" in ribbon_tabs.hidden()          # new user
+        # a user who had saved a list before gets it hidden once ...
+        s.setValue(ribbon_tabs.SETTING, "form")
+        s.remove(ribbon_tabs._ADDED)
+        assert ribbon_tabs.hidden() == {"form", "openscad"}
+        # ... and may show it again for good
+        s.setValue(ribbon_tabs.SETTING, "form")
+        assert ribbon_tabs.hidden() == {"form"}
+    finally:
+        for key, value in zip((ribbon_tabs.SETTING, ribbon_tabs._ADDED),
+                              old):
+            if value is None:
+                s.remove(key)
+            else:
+                s.setValue(key, value)

@@ -79,8 +79,11 @@ TABS = [
     # user: "we should have a library tab, this is really a big thing")
     ("library", "LIBRARY", "Library", list(_LIBRARY_PANELS)),
     # the OpenSCAD-only tools, off SolidWorks' Features and Sketch tabs
-    # (2026-12-12, the user: too many icons); filled by SW_MOVED only
-    ("openscad", "OPENSCAD", "OpenSCAD", []),
+    # (2026-12-12, the user: too many icons); filled by SW_MOVED only.
+    # "Primitives & code", hidden until ticked, one named flyout a family
+    # (same day, the user: an "OpenSCAD" tab named the engine, not what
+    # the buttons do)
+    ("openscad", "PRIMITIVES & CODE", "Primitives & code", []),
 ]
 
 #: SolidWorks' own CommandManager order (2026-10-27, the user): Features
@@ -101,6 +104,12 @@ SW_MOVED = {"solid_insert": "utilities",
             "logic": "openscad", "openscad_ops": "openscad",
             "sketch_shapes": "openscad"}
 
+#: the everyday solids put back on SolidWorks' Features tab as ONE
+#: "Primitives" flyout after the cuts (2026-12-12, the user); the rest of
+#: the OpenSCAD tools stay in the Insert menu and the hidden tab
+FEATURE_PRIMITIVES = ["cube", "sphere", "cylinder", "capsule", "ellipsoid",
+                      "rounded_box", "polyhedron_solid"]
+
 
 def tab_order(fusion):
     """The TABS entries in the order the style shows them."""
@@ -110,6 +119,8 @@ def tab_order(fusion):
     for key, f, w, panels in TABS:
         panels = [p for p in panels if SW_MOVED.get(p, key) == key] + \
             [p for p, to in SW_MOVED.items() if to == key]
+        if key == "features" and "cuts" in panels:
+            panels.insert(panels.index("cuts") + 1, "primitives")
         tabs.append((key, f, w, panels))
     tabs = [t for t in tabs if t[3]]
     by_key = {t[0]: t for t in tabs}
@@ -118,7 +129,8 @@ def tab_order(fusion):
 
 
 #: panels that are not operation families: key -> title
-EXTRA_PANELS = {"reference": "Reference Geometry", "pattern": "Pattern",
+EXTRA_PANELS = {"primitives": "Primitives",
+                "reference": "Reference Geometry", "pattern": "Pattern",
                 "snap": "Snap",
                 "sheet_create": "Create", "sheet_modify": "Modify",
                 "sheet_export": "Export", "cuts": "Cut", "pub_share": "Share", "pub_media": "Pictures & video",
@@ -539,6 +551,9 @@ def _panel_actions(win, key):
                 list(families[key]) + _panel_actions(win, "_move_tools")[1]
         return language.tr(title), families[key]
     title = language.tr(EXTRA_PANELS[key])
+    if key == "primitives":
+        create = {a.data(): a for a in _panel_actions(win, "create")[1]}
+        return title, [create[k] for k in FEATURE_PRIMITIVES if k in create]
     if key == "openscad_ops":
         from .ribbon_flyout import MOVED_ACTIONS
         seen, acts = set(), []
