@@ -218,11 +218,8 @@ def context_menu(window, pos):
     if tool is not None and type(tool).__name__ == "DragFeature":
         # the extrude's arrow: SolidWorks' right-click OK / Cancel (a
         # right click did nothing, and the user did not know how to go on)
-        menu = QMenu(view)
-        menu.addAction(icons.icon("mdi.check"), language.tr("OK — keep it"),
-                       tool.ok)
-        menu.addAction(icons.icon("mdi.close"), language.tr("Cancel"),
-                       tool.cancel)
+        from . import drag_feature
+        menu = drag_feature.arrow_menu(window, tool)
         menu.exec_(view.mapToGlobal(pos))
         return menu
     if tool is not None:
