@@ -812,6 +812,12 @@ class Ribbon(QWidget):
         # middle of the top row (2026-12-12, the user)
         self.tabs._left_style = _left_tabs_style(self.tabs)
         self.tabs.setStyle(self.tabs._left_style)
+        # ... and always as wide as its tabs: squeezed, Qt scrolled them
+        # and drew the first one part-way along the bar, a gap before
+        # "Features" and "‹Sur" cut at the end (same day, the user); the
+        # search box shrinks and the row's chevron takes what is left
+        self.tabs.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.tabs.setUsesScrollButtons(False)
         self.tabs.setObjectName("ribbonTabs")
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)

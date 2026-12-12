@@ -63,6 +63,14 @@ def _save(keys):
     QSettings(*_SETTINGS).setValue(SETTING, ",".join(sorted(keys)) or "none")
 
 
+def _resized(ribbon):
+    """The tab bar keeps the width of its tabs (ribbon.Ribbon): Qt does
+    not say its size changed when a tab is shown or hidden."""
+    tabs = ribbon.tabs
+    tabs.adjustSize()
+    tabs.updateGeometry()
+
+
 def _index(ribbon, key):
     return next((i for i, t in enumerate(ribbon.order) if t[0] == key), -1)
 
@@ -73,6 +81,7 @@ def apply(ribbon):
     keys = hidden() - getattr(ribbon, "_shown_once", set())
     for i, tab in enumerate(ribbon.order):
         ribbon.tabs.setTabVisible(i, tab[0] not in keys)
+    _resized(ribbon)
     current = ribbon.tabs.currentIndex()
     if 0 <= current < len(ribbon.order) and ribbon.order[current][0] in keys:
         first = next((i for i, t in enumerate(ribbon.order)
@@ -103,6 +112,7 @@ def reveal(ribbon, index):
             ribbon._shown_once = set()
         ribbon._shown_once.add(ribbon.order[index][0])
         ribbon.tabs.setTabVisible(index, True)
+        _resized(ribbon)
 
 
 def menu(ribbon, parent=None):
