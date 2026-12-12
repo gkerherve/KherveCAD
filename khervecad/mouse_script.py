@@ -396,6 +396,17 @@ class Player:
                     raise ScriptError(f"'{name}' is greyed out now")
                 self.click(button)
                 return "clicked"
+            # a variant in a ribbon flyout (Rectangle ▾ holds the centre
+            # rectangle): the arrow, then the menu item
+            from . import ribbon_flyout
+            flyout = ribbon_flyout.flyout_holding(self.win, action)
+            if flyout is not None:
+                if not flyout.isEnabled() or not action.isEnabled():
+                    raise ScriptError(f"'{name}' is greyed out now")
+                try:
+                    return ribbon_flyout.pick(self, flyout, action)
+                except RuntimeError as exc:
+                    raise ScriptError(str(exc))
         for b in self._buttons():
             if _plain(b.text()) == want or _plain(b.toolTip()) == want \
                     or _plain(b.objectName()) == want:
@@ -1197,6 +1208,18 @@ def describe(win):
         if act.isCheckable() and act.isChecked():
             row["on"] = True
         buttons.append(row)
+        menu = b.menu() if b.objectName() == "flyout" else None
+        for other in (menu.actions() if menu is not None else []):
+            okey = other.data() if isinstance(other.data(), str) else None
+            oname = other.text().replace("&", "")
+            oident = okey or oname
+            if not oident or oident in seen:
+                continue
+            seen.add(oident)
+            orow = {"button": oident, "name": oname, "in_flyout": ident}
+            if not other.isEnabled():
+                orow["greyed"] = True
+            buttons.append(orow)
     panels = []
     for p in win.findChildren(ToolPanel):
         if not p.isVisible():

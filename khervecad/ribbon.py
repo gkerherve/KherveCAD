@@ -78,31 +78,40 @@ TABS = [
     # the Library menu's subjects, one button each (2026-11-09, the
     # user: "we should have a library tab, this is really a big thing")
     ("library", "LIBRARY", "Library", list(_LIBRARY_PANELS)),
+    # the OpenSCAD-only tools, off SolidWorks' Features and Sketch tabs
+    # (2026-12-12, the user: too many icons); filled by SW_MOVED only
+    ("openscad", "OPENSCAD", "OpenSCAD", []),
 ]
 
 #: SolidWorks' own CommandManager order (2026-10-27, the user): Features
 #: first, Sketch beside it, then Surfaces, Sheet Metal and Evaluate; the
 #: tabs SolidWorks has no counterpart for follow
 SW_ORDER = ["features", "sketch", "surface", "sheetmetal", "inspect",
-            "library", "form", "character", "publish", "utilities", "build"]
+            "openscad", "library", "form", "character", "publish", "utilities", "build"]
 
 
 #: panels SolidWorks keeps off its Features tab (2026-10-27, the user:
 #: "the feature tab seems to have so many things"): SolidWorks' Features
 #: holds the features only — inserting files and parts is the Insert
 #: menu's, so the imports go with the options to Utilities
-SW_MOVED = {"solid_insert": "utilities"}
+SW_MOVED = {"solid_insert": "utilities",
+            # OpenSCAD's own tools: SolidWorks has no primitives, loops
+            # or 2D shape kits on its tabs (2026-12-12, the user)
+            "create": "openscad", "mechanical": "openscad",
+            "logic": "openscad", "openscad_ops": "openscad",
+            "sketch_shapes": "openscad"}
 
 
 def tab_order(fusion):
     """The TABS entries in the order the style shows them."""
     if fusion:
-        return list(TABS)
+        return [t for t in TABS if t[3]]
     tabs = []
     for key, f, w, panels in TABS:
         panels = [p for p in panels if SW_MOVED.get(p, key) == key] + \
             [p for p, to in SW_MOVED.items() if to == key]
         tabs.append((key, f, w, panels))
+    tabs = [t for t in tabs if t[3]]
     by_key = {t[0]: t for t in tabs}
     return [by_key[k] for k in SW_ORDER if k in by_key] + \
         [t for t in tabs if t[0] not in SW_ORDER]
@@ -113,7 +122,7 @@ EXTRA_PANELS = {"reference": "Reference Geometry", "pattern": "Pattern",
                 "snap": "Snap",
                 "sheet_create": "Create", "sheet_modify": "Modify",
                 "sheet_export": "Export", "cuts": "Cut", "pub_share": "Share", "pub_media": "Pictures & video",
-                "util_make": "Make", "util_addins": "Add-ins",
+                "util_make": "Make", "openscad_ops": "Operations", "util_addins": "Add-ins",
                 "util_utility": "Utility", "assemble_more": "Assemble", "mechanical": "Features", "_mechanical_menu": "Features", "_move_tools": "Move", "curves": "Curves",
                 "surfaces": "From curves", "surface_edit": "Edit surfaces", "form_create": "Create form",
                 "figures": "Figures", "solid_insert": "Insert",
@@ -530,6 +539,15 @@ def _panel_actions(win, key):
                 list(families[key]) + _panel_actions(win, "_move_tools")[1]
         return language.tr(title), families[key]
     title = language.tr(EXTRA_PANELS[key])
+    if key == "openscad_ops":
+        from .ribbon_flyout import MOVED_ACTIONS
+        seen, acts = set(), []
+        for _k, fam in parts["families"]:
+            for a in fam:
+                if a.data() in MOVED_ACTIONS and a.data() not in seen:
+                    seen.add(a.data())
+                    acts.append(a)
+        return title, acts
     if key == "assemble":
         return title, panel_actions(win, "assemble_more")[1]
     from .view2d import MEASURE
@@ -906,6 +924,10 @@ class Ribbon(QWidget):
                                                  actions, shown,
                                                  key in FUSION_NAMED))
             else:
+                from .ribbon_flyout import MOVED_ACTIONS
+                if key != "openscad_ops":
+                    actions = [a for a in actions
+                               if a.data() not in MOVED_ACTIONS]
                 row.addWidget(self._sw_panel(page, key, actions))
         row.addStretch(1)
         return page
@@ -942,35 +964,60 @@ class Ribbon(QWidget):
         return panel
 
     def _sw_panel(self, page, key, actions):
+        """SolidWorks: the first (or both lead) tools large, the rest
+        small in columns of three; each family one FLYOUT button
+        (ribbon_flyout)."""
+        from . import ribbon_flyout
         panel = QWidget(page)
         row = QHBoxLayout(panel)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(1)
-        large = actions if key in ALL_LARGE else actions[:1]
-        if key == "sketch" and len(actions) > 1 and \
-                actions[1].data() == "con_dimension":
-            large = actions[:2]          # Sketch and Smart Dimension
-        if key == "sketch_modify" and len(actions) > 1 and \
-                actions[1].data() == "sk_convert":
-            large = actions[:2]          # Trim and Convert Entities
-        for act in large:
-            b = _button(act, SW_LARGE, Qt.ToolButtonTextUnderIcon, panel)
+        items = ribbon_flyout.group(actions)
+        heads = [ribbon_flyout.key_of(i[0]) for i in items]
+        n_large = len(items) if key in ALL_LARGE else 1
+        if key == "sketch" and len(heads) > 1 and \
+                heads[1] == "con_dimension":
+            n_large = 2                  # Sketch and Smart Dimension
+        if key == "sketch_modify" and len(heads) > 1 and \
+                heads[1] == "sk_convert":
+            n_large = 2                  # Trim and Convert Entities
+        for item in items[:n_large]:
+            b = self._sw_button(item, SW_LARGE,
+                                Qt.ToolButtonTextUnderIcon, panel)
             b.setObjectName("large")
             row.addWidget(b)
-        rest = actions[len(large):]
+        rest = items[n_large:]
         if rest:
             grid = QGridLayout()
             grid.setContentsMargins(0, 0, 0, 0)
             grid.setHorizontalSpacing(1)
             grid.setVerticalSpacing(0)
-            for i, act in enumerate(rest):
-                b = _button(act, SW_SMALL, Qt.ToolButtonTextBesideIcon,
-                            panel)
+            for i, item in enumerate(rest):
+                b = self._sw_button(item, SW_SMALL,
+                                    Qt.ToolButtonTextBesideIcon, panel)
                 b.setObjectName("small")
                 grid.addWidget(b, i % 3, i // 3, Qt.AlignLeft)
                 self.small.setdefault(self.stack.count(), []).append(b)
             row.addLayout(grid)
         return panel
+
+    def _sw_button(self, item, size, style, parent):
+        """A plain button for a lone tool, a flyout for a family."""
+        from . import ribbon_flyout
+        if len(item) == 1:
+            return _button(item[0], size, style, parent)
+        head = ribbon_flyout.head_of(item)
+
+        def label(action, caption, style=style):
+            text = caption or short_name(action.text())
+            if style == Qt.ToolButtonTextUnderIcon:
+                text = two_lines(text)
+            return _plain(text)
+        b = ribbon_flyout.FlyoutButton(head, item, parent, label)
+        b.setIconSize(size)
+        b.setToolButtonStyle(style)
+        b.setAutoRaise(True)
+        return b
 
     # ---------------------------------------------------------- sizing
     def sizeHint(self):
