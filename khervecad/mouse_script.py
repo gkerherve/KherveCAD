@@ -734,6 +734,36 @@ class Player:
         self.settle()
         self.wait(PAUSE)
 
+    def _zoom(self, step, mods):
+        """Zoom the 3D view like a hand on the wheel: one notch at a time
+        on a world point (or the view's centre), the pointer kept on that
+        point, `times` notches (negative = out). A narrow face seen at an
+        angle (a tooth's side) is a few pixels wide until zoomed, and a
+        click there lands on its edge (the Round Spacer, 2026-12-12)."""
+        from PyQt5.QtGui import QWheelEvent
+        v3 = self.win.view3d
+        if not v3.isVisible():
+            raise ScriptError("the 3D view is not on screen")
+        times = int(step.get("times", 4))
+        spot = step.get("world")
+        for _ in range(abs(times)):
+            if spot is not None:
+                q = v3._project(*v3._camera(),
+                                tuple(float(c) for c in spot))
+                p = QPoint(int(round(q[0])), int(round(q[1])))
+                if not v3.rect().contains(p):
+                    raise ScriptError(f"{list(spot)} left the 3D view "
+                                      "while zooming")
+            else:
+                p = QPoint(v3.width() // 2, v3.height() // 2)
+            self.glide(v3, p)
+            QApplication.sendEvent(v3, QWheelEvent(
+                QPointF(p), QPointF(v3.mapToGlobal(p)), QPoint(0, 0),
+                QPoint(0, 120 if times > 0 else -120), Qt.NoButton, mods,
+                Qt.NoScrollPhase, False))
+            self.wait(PAUSE / 3)
+        self.wait(PAUSE)
+
     def _hidden(self, v3, spot):
         """Something of the part lies between the eye and *spot*: a
         click there would land on that, not on the point (a click on the
@@ -904,6 +934,8 @@ class Player:
                 QPoint(0, int(120 * notches)), Qt.NoButton, mods,
                 Qt.NoScrollPhase, False))
             self.wait(PAUSE)
+        elif do == "zoom":
+            self._zoom(step, mods)
         elif do == "fit" and self.pane(step.get("in")) is not None:
             self.click(self.pane(step.get("in")).fit_button)
             self.wait(PAUSE)
