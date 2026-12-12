@@ -705,11 +705,14 @@ def find_edge(edges, seed, size: float):
     is still the same rim), roughly parallel to it."""
     a, b = tuple(seed[:3]), tuple(seed[3:6])
     mid = _mul(_add(a, b), 0.5)
-    d = _unit(_sub(b, a))
+    point = _len(_sub(b, a)) < 1e-9
+    # a POINT on the edge (how one writes it in code: "the edge through
+    # 20, 0, 20") has no direction to match: any crease through it
+    d = None if point else _unit(_sub(b, a))
     tol = FIND_TOL + FIND_FRAC * size
     best, best_dist = None, None
     for e in edges:
-        if abs(_dot(e.direction, d)) < 0.9:
+        if d is not None and abs(_dot(e.direction, d)) < 0.9:
             continue
         dist = _seg_dist(mid, e.a, e.b)
         if dist > tol:
@@ -1010,6 +1013,8 @@ def compute(tris, seeds, radius: float, kind: str = "round",
         except (TypeError, ValueError):
             missing.append(seed)
             continue
+        if len(values) == 3:              # a point on the edge
+            values = values + values
         if len(values) not in (6, 9):
             missing.append(seed)
             continue
@@ -1474,7 +1479,7 @@ def build(parser, positional, named):
     from .scadparse import _num as num
     edges = named.get("edges", [])
     rows = ([[num(v) for v in row] for row in edges
-             if isinstance(row, list) and len(row) == 6]
+             if isinstance(row, list) and len(row) in (3, 6)]
             if isinstance(edges, list) else [])
     kind = named.get("kind", "round")
     try:
@@ -1520,8 +1525,9 @@ def check(node, env):
     if not isinstance(rows, list):
         return "edges: give rows of start x, y, z, end x, y, z"
     for number, row in enumerate(rows):
-        if not isinstance(row, list) or len(row) not in (6, 9):
-            return f"edge {number} needs 6 values: start x y z, end x y z"
+        if not isinstance(row, list) or len(row) not in (3, 6, 9):
+            return (f"edge {number} needs 6 values (start x y z, end "
+                    "x y z) or 3 (a point on the edge)")
     if not rows:
         return None                          # nothing picked yet: fine
     try:

@@ -76,3 +76,29 @@ def test_fillet_edges_takes_an_uneven_chamfer(setup):
         "distance2": 2, "edges": [[0, 0, 20, 40, 0, 20]]})
     assert "error" not in out
     assert _volume(ex) == pytest.approx(40 * 30 * 20 - 4 * 40, rel=2e-3)
+
+
+@pytest.mark.parametrize("edge", ["[20, 0, 20]", "[20, 0, 20, 20, 0, 20]",
+                                  "[0, 0, 20, 40, 0, 20]"])
+def test_a_chamfer_written_in_code_takes_a_point_on_its_edge(app, edge):
+    # how one writes it by hand: "the edge through 20, 0, 20"
+    from khervecad.mainwindow import MainWindow
+    from khervecad.mcp_tools import McpToolExecutor
+    win = MainWindow()
+    ex = McpToolExecutor(win)
+    ex.execute("apply_code", {"code": (
+        f'kcad_fillet(radius = 4, kind = "chamfer", edges = [{edge}]) '
+        "cube([40, 30, 20]);")})
+    try:
+        assert _volume(ex) == pytest.approx(24000 - 8 * 40, rel=1e-4)
+    finally:
+        win._dirty = False
+        win.close()
+
+
+def test_apply_code_says_when_a_chamfer_edge_is_not_on_the_part(setup):
+    _win, ex = setup
+    out = ex.execute("apply_code", {"code": (
+        'kcad_fillet(radius = 4, kind = "chamfer", edges = [[100, 100, '
+        '100]]) cube([40, 30, 20]);')})
+    assert any("not found" in e["error"] for e in out["errors"])

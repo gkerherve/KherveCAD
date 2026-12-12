@@ -1593,6 +1593,18 @@ class McpToolExecutor:
                   "nodes": len(list(model.root.walk())) - 1}
         if warnings:
             result["warnings"] = warnings[:12]
+        try:
+            # what the program built but cannot work: a chamfer whose
+            # edge is not on the part did nothing, and said nothing
+            # (2026-12-12) — the node turns red in the tree, say it here
+            errors = validate(model.root)
+            new = {n.id: n for n in model.root.walk()}
+            bad = [{"id": i, "name": new[i].name, "error": e}
+                   for i, e in errors.items() if i in new]
+            if bad:
+                result["errors"] = bad[:12]
+        except Exception:                    # pragma: no cover
+            pass
         return result
 
     # ── Parts and assemblies ────────────────────────────────────
