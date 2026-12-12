@@ -2076,7 +2076,13 @@ TOOLS = [
             "chained on the far edge; ear true = Edge Flange with an edited "
             "profile, a strip of width centred `center` mm along the edge "
             "with a full round end, hole_diameter = the hole at its "
-            "centre), hem (panel, edge, length, flip), "
+            "centre; position \"outside\" = Bend Outside: the bend starts "
+            "ON the edge, the flange's inside face bend_radius beyond it — "
+            "default \"inside\", flush with the edge; profile [[x, y], ...] "
+            "= Edit Flange Profile: the flange's own outline, x along the "
+            "edge from its start, y away from where the bend ends, cut at y "
+            "= 0; its edge k is the flange's edge k + 1, so a flange on it "
+            "goes on that edge), hem (panel, edge, length, flip), "
             "path_flange (panel, edge, segments [[length, angle], ...]), fold "
             "(line [[x1,y1],[x2,y2]] across the base, angle — the outline "
             "is the flat blank), perforate (diameter, pitch, margin, "
@@ -2165,6 +2171,10 @@ TOOLS = [
             "index": {"type": "integer", "minimum": 0},
             "u": {"type": "number"}, "v": {"type": "number"},
             "ear": {"type": "boolean"},
+            "position": {"type": "string", "enum": ["inside", "outside"]},
+            "profile": {"type": "array", "items": {
+                "type": "array", "items": {"type": "number"},
+                "minItems": 2, "maxItems": 2}},
             "features": {"type": "array", "items": {
                 "type": "object", "properties": {
                     "kind": {"type": "string", "enum": [

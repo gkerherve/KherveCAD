@@ -239,17 +239,29 @@ def _from_old(model, node, parent, env):
 
 # ============================================================ edit
 def add_flange(model, node, panel, edge, height, angle=90.0, radius=0.0,
-               inset_a=0.0, inset_b=0.0, then=()):
+               inset_a=0.0, inset_b=0.0, then=(), outside=False,
+               profile=None):
     """A flange on (panel, edge); *then* = [(height, angle), ...] more
-    flanges chained on each new one's far edge. Returns the panel
-    numbers made."""
+    flanges chained on each new one's far edge; *outside* places it Bend
+    Outside, *profile* [(x, y), ...] is its own outline (Edit Flange
+    Profile, see sheet_body.profile_outline). Returns the panel numbers
+    made."""
     rows = _rows(node, "flanges")
     made = []
     body = built(model, node)
     first = len(body.panels)
-    rows.append([int(panel), edge if isinstance(edge, str) else int(edge),
-                 float(height), float(angle), float(radius),
-                 float(inset_a), float(inset_b)])
+    row = [int(panel), edge if isinstance(edge, str) else int(edge),
+           float(height), float(angle), float(radius),
+           float(inset_a), float(inset_b)]
+    if outside:
+        row += [0, 1]
+    if profile:
+        prof = [list(r) for r in _rows(node, "profiles")
+                if r and int(r[0]) != len(rows)]
+        prof.append([len(rows)] + [float(c) for p in profile
+                                   for c in p[:2]])
+        model.set_param(node, "profiles", prof)
+    rows.append(row)
     made.append(first)
     for k, (h, a) in enumerate(then):
         rows.append([first + k, 2, float(h), float(a), float(radius), 0, 0])

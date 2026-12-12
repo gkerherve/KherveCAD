@@ -93,3 +93,21 @@ def test_contour_and_profiled_flanges_by_their_windows(win):
 class _Click:
     def accept(self):
         pass
+
+
+def test_mcp_flange_takes_position_and_profile(win):
+    from khervecad.mcp_tools import McpToolExecutor
+    from test_sheet_flange_profile import PROFILE
+    ex = McpToolExecutor(win)
+    out = ex.execute("sheet_metal", {"action": "create", "contour": CONTOUR,
+                                     "width": 60, "thickness": 6,
+                                     "bend_radius": 6})
+    assert "error" not in out, out
+    body = next(n for n in win.model.root.walk() if n.type == "sheet_body")
+    prof = [PROFILE[i:i + 2] for i in range(0, len(PROFILE), 2)]
+    out = ex.execute("sheet_metal", {"action": "flange", "node_id": body.id,
+                                     "panel": 1, "edge": 1, "height": 1,
+                                     "angle": -90, "position": "outside",
+                                     "profile": prof})
+    assert "error" not in out, out
+    assert _bounds(win, body)[1] == (-12, 60)
