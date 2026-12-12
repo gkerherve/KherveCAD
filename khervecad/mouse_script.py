@@ -923,13 +923,16 @@ class Player:
                      else self._field(step["field"]))
             if not isinstance(combo, QComboBox):
                 raise ScriptError(f"'{step['field']}' is not a drop-down")
-            want = _plain(step.get("text"))
+            text = step.get("text", step.get("value", step.get("option")))
+            if text is None:
+                raise ScriptError("choose needs the item: {text: ...}")
+            want = _plain(text)
             i = next((i for i in range(combo.count())
                       if _plain(combo.itemText(i)) == want
                       or _plain(combo.itemData(i)) == want), -1)
             if i < 0:
                 raise ScriptError(
-                    f"'{step['field']}' has no '{step.get('text')}' "
+                    f"'{step['field']}' has no '{text}' "
                     f"(it has {[combo.itemText(i) for i in range(combo.count())]})")
             self.click(combo)
             combo.hidePopup()
@@ -939,7 +942,8 @@ class Player:
             box = self._field(step["field"])
             if not isinstance(box, QCheckBox):
                 raise ScriptError(f"'{step['field']}' is not a tick box")
-            if box.isChecked() != bool(step.get("on", True)):
+            on = step.get("on", step.get("value", True))
+            if box.isChecked() != bool(on):
                 self.click(box, QPoint(9, box.height() // 2))
         elif do == "box":
             panel = self.panel()

@@ -559,14 +559,16 @@ def _use_sketch(window, pick, sketch):
     made = None
     if kind == "rib":
         from . import rib_feature
-        made = rib_feature.make(window, face_sketch.group_of(sketch)
-                                or sketch)
+        group = face_sketch.group_of(sketch) or sketch
+        had = {n.id: dict(n.params) for n in group.children}
+        made = rib_feature.make(window, group)
         if made is None:
             window.view3d.flash(
                 "Rib: that sketch's line closes no area against the part "
                 "— it must run from the part's edge to its edge.", 6000)
             return None
         window.builder.active_tree().select_nodes([made])
+        rib_feature.open_panel(window, made, group, had)
         return made
     if kind == "revolved_boss":
         # revolve_feature knows a sketch with no sketch group too

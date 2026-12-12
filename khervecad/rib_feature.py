@@ -232,6 +232,86 @@ def make(window, group, thickness=THICKNESS):
     return ext
 
 
+SIDES = (("both", "Both sides"), ("first", "First side"),
+         ("second", "Second side"))
+
+
+def side_of(rib):
+    from . import extrude_panel
+    if rib.params.get("center", True):
+        return "both"
+    return "second" if extrude_panel.is_reversed(rib) else "first"
+
+
+def set_side(model, rib, side):
+    """Both sides = centred on the sketch plane; First / Second = all of
+    the thickness on one side (SolidWorks' Rib "Thickness" buttons)."""
+    from . import extrude_panel
+    model.set_param(rib, "center", side == "both")
+    extrude_panel.set_reversed(model, rib, side == "second")
+
+
+def set_thickness(model, rib, value):
+    value = max(float(value), 0.01)
+    model.set_param(rib, "height", value)
+    rib.params[KEY]["thickness"] = value
+
+
+def open_panel(window, rib, group=None, had=None):
+    """SolidWorks' Rib window: Thickness and Side, applied live; OK
+    keeps the rib, Cancel puts the line back in its sketch (2026-12-12,
+    the user's bracket video: a 12 mm rib on the second side)."""
+    from . import language, sketch_regions
+    from .tool_panel import ToolPanel
+    old = getattr(window, "_rib_panel", None)
+    if old is not None:
+        try:
+            old.hide()
+            old.deleteLater()
+        except RuntimeError:
+            pass
+    model = window.model
+
+    def ok():
+        panel.hide()
+        window._rib_panel = None
+
+    def cancel():
+        panel.hide()
+        window._rib_panel = None
+        if rib.parent is not None:
+            set_side(model, rib, "both")
+            if not sketch_regions.take_back(model, rib):
+                model.remove_node(rib)
+            # what the rib added to its sketch (the kept part outline)
+            if group is not None and had is not None:
+                for n in list(group.children):
+                    if n.id not in had:
+                        if n.type != "line":
+                            model.remove_node(n)
+                        continue
+                    for k in ("x1", "y1", "x2", "y2"):   # run on: undone
+                        if k in had[n.id] and n.params.get(k) != had[n.id][k]:
+                            model.set_param(n, k, had[n.id][k])
+        window.statusBar().showMessage(language.tr("Rib cancelled."), 4000)
+
+    panel = ToolPanel(window.view3d, language.tr("Rib"), on_ok=ok,
+                      on_cancel=cancel)
+    panel.hint(language.tr(
+        "The rib fills the area the line closes with the part. Thickness "
+        "on both sides of the sketch plane, or all on one side."))
+    panel.number("thickness", language.tr("Thickness"),
+                 float(rib.params.get("height", THICKNESS)),
+                 lambda v: set_thickness(model, rib, v), minimum=0.01)
+    panel.choice("side", language.tr("Thickness side"),
+                 [(k, language.tr(t)) for k, t in SIDES], side_of(rib),
+                 lambda v: set_side(model, rib, v))
+    panel.finish()
+    window._rib_panel = panel
+    panel.open()
+    return panel
+
+
 def run_mcp(window, args):
     """MCP `rib`: node_id = the sketch (a plane / face sketch Group, or
     any container) holding the line(s); thickness (default 10)."""
@@ -265,10 +345,11 @@ TIP = ("Rib",
         "from the top of a wall down to the far edge of the base); "
         "dimension it if you like (an end short of the part is run on "
         "to it, as SolidWorks does).",
-        "Leave the sketch: the rib fills the triangle the line closes, "
-        "10 mm thick, centred on the plane.",
-        "Change Thickness (height) in Properties; Mirror it to the other "
-        "side with Mirror."],
+        "Leave the sketch: the rib fills the triangle the line closes and "
+        "the Rib window opens.",
+        "Rib window: Thickness, and Thickness side — Both sides (centred "
+        "on the plane), First side or Second side (all on one side, "
+        "flush with a face). OK keeps it, Cancel takes it back."],
        "The line must START and END on the part: it closes the area with "
        "the part's edges on that plane.")
 
@@ -285,9 +366,11 @@ def start(window):
     for n in nodes:
         group = face_sketch.group_of(n) or (n if n.children else None)
         if group is not None and _lines(group):
+            had = {n.id: dict(n.params) for n in group.children}
             rib = make(window, group)
             if rib is not None:
                 window.builder.active_tree().select_nodes([rib])
+                open_panel(window, rib, group, had)
                 window.statusBar().showMessage(
                     "%s made from %s." % (rib.name, group.name), 6000)
                 return rib

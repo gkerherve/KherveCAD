@@ -448,3 +448,19 @@ def test_fit_fits_the_sketch_when_the_sketch_is_on_screen(setup):
     assert out["completed"]
     assert win.view2d.transform().m11() != pytest.approx(before)
     assert "sketch" in " ".join(out["steps"][0].get("notes", []))
+
+
+def test_choose_and_check_take_value(setup):
+    """{choose, value: 'Power trim'} looked for an item called None, and
+    {check, value: false} TICKED the box (2026-12-12): both read value."""
+    _win, ex = setup
+    out = ex.execute("mouse_script", {"steps": BOSS[:-3], "speed": 0})
+    assert out["completed"], out.get("stopped")
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "choose", "field": "direction", "value": "Symmetric"},
+        {"do": "check", "field": "reverse", "value": True},
+        {"do": "check", "field": "reverse", "value": False}]})
+    assert out["completed"], out.get("stopped")
+    fields = out["screen"]["tool_windows"][0]["fields"]
+    assert fields["direction"]["now"] == "Symmetric"
+    assert fields["reverse"]["check"] is False

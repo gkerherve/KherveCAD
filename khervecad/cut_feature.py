@@ -362,6 +362,7 @@ def _finish_rib(window, group):
     from . import rib_feature
     group.params.pop(KEY, None)
     getattr(window, "_cut_parts", {}).pop(id(group), None)
+    had = {n.id: dict(n.params) for n in group.children}
     rib = rib_feature.make(window, group)
     if rib is None:
         window.statusBar().showMessage(
@@ -376,8 +377,10 @@ def _finish_rib(window, group):
     except Exception:
         pass
     window.statusBar().showMessage(
-        "%s made, %g mm thick about the sketch plane — change Thickness "
-        "(height) in Properties." % (rib.name, rib.params["height"]), 8000)
+        "%s made, %g mm thick about the sketch plane — set its Thickness "
+        "and side in the Rib window." % (rib.name, rib.params["height"]),
+        8000)
+    rib_feature.open_panel(window, rib, group, had)
     return rib
 
 
