@@ -110,8 +110,10 @@ def test_the_R_label_is_found_under_the_mouse(setup):
     pos = hits[1][0].center().toPoint()
     assert view3d_menu.feature_label_at(win, pos) == (f, "edges", 1)
     acts = _menu_texts(win, f, "edges", 1)
-    assert "Remove this edge from the fillet" in acts
-    acts["Remove this edge from the fillet"].trigger()
+    names = [a for a in acts]
+    assert names[1] == "Remove this R3 only"   # after its heading
+    assert "Delete all 2 R3 of “Fillet edges 1”" in acts
+    acts["Remove this R3 only"].trigger()
     assert f.params["edges"] == [[0, 0, 20, 40, 0, 20]]
 
 
@@ -119,7 +121,7 @@ def test_delete_fillet_keeps_the_part(setup):
     win, ex = setup
     f = _filleted(win, ex)
     _menu_texts(win, f, "edges", 0)[
-        "Delete Fillet (keep the part)"].trigger()
+        "Delete all 2 R3 of “Fillet edges 1”"].trigger()
     assert not any(n.type == "fillet" for n in win.model.root.walk())
     assert ex.execute("mass_properties", {})["volume"] == \
         pytest.approx(40 * 30 * 20, rel=1e-6)

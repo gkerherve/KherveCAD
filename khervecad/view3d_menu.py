@@ -183,22 +183,28 @@ def fillet_menu(window, menu, node, key, index):
     tr = language.tr
     chamfer = node.params.get("kind") == "chamfer"
     what = tr("Chamfer") if chamfer else tr("Fillet")
-    menu.addSection(f"{what} {node.name}")
 
     def edit():
         from . import fillet_pick
         window.builder.active_tree().select_nodes([node])
         fillet_pick.start(window, node)
+    size = ("C%g" if chamfer else "R%g") % float(
+        node.params.get("radius", 0) or 0)
+    count = len(node.params.get("edges") or []) + \
+        len(node.params.get("faces") or [])
+    menu.addSection(f"{node.name} — {size}")
+    # "this one" first: the user read "Delete Fillet" as THIS fillet and
+    # lost all six R10s of the feature (2026-12-12)
+    menu.addAction(icons.icon("mdi.minus-circle-outline"),
+                   tr("Remove this {size} only").format(size=size),
+                   lambda: remove_fillet_row(window, node, key, index))
     menu.addAction(icons.icon("mdi.pencil"),
                    tr("Edit {what} (size, edges)…").format(what=what),
                    edit)
-    menu.addAction(icons.icon("mdi.minus-circle-outline"),
-                   tr("Remove this edge from the {what}").format(
-                       what=what.lower()) if key == "edges" else
-                   tr("Remove this face from the {what}").format(
-                       what=what.lower()),
-                   lambda: remove_fillet_row(window, node, key, index))
     menu.addAction(icons.icon("mdi.delete"),
+                   tr("Delete all {n} {size} of “{name}”").format(
+                       n=count, size=size, name=node.name)
+                   if count > 1 else
                    tr("Delete {what} (keep the part)").format(what=what),
                    lambda: delete_fillet(window, node))
 
