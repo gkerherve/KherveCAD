@@ -209,6 +209,7 @@ class Player:
         self.win = win
         self.speed = max(0.0, float(speed))
         self.values, self.answers = [], []
+        self.problems = []
         self.notes, self.errors = [], []
         self._handled = None
         self.pointer = _Pointer(win) if show_pointer else None
@@ -269,9 +270,12 @@ class Player:
                 QTest.keyClicks(edit, value)
                 self.notes.append(f"typed {value}")
             else:
-                self.notes.append(
-                    f"kept the value shown ({edit.text()}): no value was "
-                    "queued — add a `values` step before this click")
+                # a size typed by nobody is a wrong size: stop the script
+                # here (the tire's R30 went in as the 32.5 shown)
+                self.problems.append(
+                    f"a value box opened with no value queued, so the "
+                    f"value shown ({edit.text()}) was kept — add a "
+                    "`values` step before this click")
             QTest.qWait(int(250 / self.speed) if self.speed else 0)
             QTest.keyClick(edit, Qt.Key_Return)
         except Exception as exc:                 # never out of a Qt slot
@@ -1258,6 +1262,9 @@ def play(win, steps, speed=1.0, show_pointer=True, stop_on_error=True):
             if len(player.errors) > n_err:
                 row["ok"] = False
                 row["app_error"] = player.errors[n_err:]
+            if player.problems:
+                row.update(ok=False, error="; ".join(player.problems))
+                del player.problems[:]
             if row["ok"] and row["do"] in (
                     "press", "click", "drag", "ok", "cancel", "tree",
                     "type", "choose", "check", "tab", "key", "box"):
@@ -1276,6 +1283,17 @@ def play(win, steps, speed=1.0, show_pointer=True, stop_on_error=True):
                 if stop_on_error:
                     break
         player.wait(0.4)
+        if player.values or player.answers:
+            # a step that stopped the script left its sizes unused: say
+            # so, or the next call types the wrong number into the box
+            done = False
+            log.append({"step": "end", "do": "unused", "ok": False,
+                        "error": "queued values / answers were not used",
+                        "unused_values": list(player.values),
+                        "unused_answers": list(player.answers),
+                        "note": "these queued values / answers were never "
+                                "used and are dropped: queue them again "
+                                "before the click that needs them"})
     finally:
         sys.excepthook = old_hook
         if bar is not None:

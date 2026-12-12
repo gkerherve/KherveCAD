@@ -109,13 +109,22 @@ def test_a_click_that_does_nothing_can_be_made_to_fail(setup):
     assert "nothing changed" in out["steps"][0]["error"]
 
 
-def test_a_value_box_with_no_value_queued_does_not_hang(setup):
+def test_a_value_box_with_no_value_queued_stops_the_script(setup):
+    # it neither hangs nor keeps the size shown (the tire's R30 went in
+    # as 32.5 that way): the step fails and says why
     _win, ex = setup
     steps = [s for s in BOSS[:11] if s["do"] != "values"]
     out = ex.execute("mouse_script", {"steps": steps, "speed": 0})
-    assert out["completed"], out.get("stopped")
-    assert any("no value was queued" in n
-               for r in out["steps"] for n in r.get("notes", []))
+    assert not out["completed"]
+    assert "no value queued" in out["steps"][-1]["error"]
+
+
+def test_values_left_unused_are_reported(setup):
+    _win, ex = setup
+    steps = BOSS[:4] + [{"do": "values", "list": ["30"]}]
+    out = ex.execute("mouse_script", {"steps": steps, "speed": 0})
+    assert not out["completed"]
+    assert out["steps"][-1]["unused_values"] == ["30"]
 
 
 def test_the_pointer_is_gone_afterwards(setup):
