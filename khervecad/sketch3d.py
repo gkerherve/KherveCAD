@@ -706,6 +706,8 @@ class Sketch3DTool:
         from . import sketch3d_tools as more
         mode = {RECT: "rect", CIRCLE: "circle", LINE: "line",
                 sketch_tools.SLOT: "slot"}.get(tool)
+        if tool in sketch_tools.LINE_LIKE:
+            mode = "line"                  # the Polyline is the Line
         if mode:
             self.set_mode(mode)
         elif tool in more.MODIFY:

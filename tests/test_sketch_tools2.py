@@ -94,17 +94,19 @@ def test_point_rect3_circles_and_polygon(view):
 
 
 def test_polyline_joins_its_lines(view):
-    m = view.scene().model
+    """The Polyline is the Line's chain (2026-12-12, the user: it should
+    snap like the Line): ordinary lines, each end joined to the next."""
     view.set_tool(s2.POLYLINE)
     for x, y in [(0, 0), (20, 0), (20, 15)]:
         _click(view, x, y)
-    QTest.keyClick(view.viewport(), Qt.Key_Return)
+    QTest.keyClick(view.viewport(), Qt.Key_Escape)
     QApplication.processEvents()
-    (group,) = _shapes(view)[:1]
-    assert group.name == "Polyline"
-    lines = [c for c in group.children if c.type == "line"]
+    lines = [n for n in _shapes(view) if n.type == "line"]
     assert len(lines) == 2
-    assert [r["kind"] for r in sc.rows(group)] == ["coincident"]
+    parent = lines[0].parent
+    kinds = [r["kind"] for r in sc.rows(parent)]
+    assert "coincident" in kinds
+    assert {"horizontal", "vertical"} <= set(kinds)
 
 
 def test_spline_conic_tangent_arc_and_circle(view):

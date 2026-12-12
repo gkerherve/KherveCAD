@@ -326,9 +326,15 @@ class Player:
             self.pos = QPoint(int(round(a.x() + (target.x() - a.x()) * e)),
                               int(round(a.y() + (target.y() - a.y()) * e)))
             self._show()
-            if buttons != Qt.NoButton or i == n:
-                local = QPointF(point) if i == n else QPointF(
-                    widget.mapFromGlobal(self.win.mapToGlobal(self.pos)))
+            local = QPointF(point) if i == n else QPointF(
+                widget.mapFromGlobal(self.win.mapToGlobal(self.pos)))
+            # the app hears the mouse ALL the way once it is over the
+            # widget, as a hand moves it: a line being drawn stretches
+            # under the pen on its way to the second click (2026-12-12,
+            # the user), the hover highlights follow; only the end used
+            # to be sent, and the line jumped out at once
+            if buttons != Qt.NoButton or i == n or (
+                    self.speed and widget.rect().contains(local.toPoint())):
                 self._send_move(widget, local, buttons, mods)
             if self.speed:
                 QTest.qWait(20)
