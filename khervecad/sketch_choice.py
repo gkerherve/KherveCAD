@@ -73,9 +73,10 @@ def ask(window, label, selection=None):
     # choice window ... on the top of the 3D view"): the selection is
     # used when there is one, else the toggle bar and one click
     # (`feature_pick`); the dialog below is kept for its tests
-    from . import feature_pick
+    # every Boss / Cut starts on the 2D sketch (the user) — with a part
+    # selected it went to the saved 3D, without one to 2D
     return {"source": "selection" if selection else "pick",
-            "where": feature_pick.where()}
+            "where": "2d"}
 
 
 def describe(nodes, limit=3):
