@@ -268,3 +268,19 @@ def test_escape_from_behind_clears_the_selection(setup):
         {"do": "key", "key": "Escape", "in": "3d"}]})
     assert out.get("completed"), out
     assert not win.builder.active_tree().selected_nodes()
+
+
+def test_a_prop_value_is_typed_or_refused(setup):
+    """Wheel 25-WC-31 (2026-12-12): {field: radius, value: 4} typed
+    NOTHING and answered ok, so a chamfer stayed 2. `value` is taken as
+    the text, and a step with no value at all is refused."""
+    win, ex = setup
+    out = ex.execute("mouse_script", {"speed": 0, "steps": BOSS + [
+        {"do": "tree", "name": "Linear extrude 1"},
+        {"do": "prop", "field": "height", "value": "21"}]})
+    assert out["completed"], out.get("stopped")
+    assert ex.execute("mass_properties", {})["volume_mm3"] == \
+        pytest.approx(88 * 50 * 21, rel=1e-6)
+    bad = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "prop", "field": "height"}]})
+    assert "give the value" in bad["steps"][0]["error"]

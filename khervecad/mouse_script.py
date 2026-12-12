@@ -874,8 +874,14 @@ class Player:
             raise ScriptError(
                 f"Properties has no field '{key}' for the selected node; "
                 f"it has: {', '.join(sorted(editors)) or 'nothing'}")
-        text = str(step.get("text", ""))
         table = getattr(editor, "table", None)
+        if "text" not in step and "value" in step:
+            step = dict(step, text=step["value"])
+        if "text" not in step and not any(step.get(v) for v in (
+                "add", "remove")):
+            # it typed nothing and said ok: a radius 'set' to 4 stayed 2
+            raise ScriptError(f"'{key}': give the value as text")
+        text = str(step.get("text", ""))
         for verb in ("add", "remove"):
             if table is not None and step.get(verb):
                 # the table's + / − (a fillet's + picks more edges on the
