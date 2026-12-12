@@ -331,15 +331,30 @@ def finish(window, group):
         window.statusBar().showMessage(
             "%s made — its sketch keeps its dimensions; drag the arrow or "
             "set the depth in Properties." % label, 6000)
-        if kind in BOSS and ALL[kind][1] in ("linear_extrude",
-                                             "rotate_extrude"):
+        if ALL[kind][1] in ("linear_extrude", "rotate_extrude"):
+            # its window — depth, end condition, direction — for a CUT
+            # too (the stool's seat bite was cut on leaving the sketch
+            # with no window to say Through All; SolidWorks shows it)
+            target = diff if kind in BOSS else _tool_in(group, ALL[kind][1])
             try:
                 from . import drag_feature
-                drag_feature.start(window, diff, quiet=True,
-                                   panel=True)  # 10 mm kept
+                if target is not None:
+                    drag_feature.start(window, target, quiet=True,
+                                       panel=True)  # 10 mm kept
             except Exception:
                 pass
     return diff
+
+
+def _tool_in(node, kind):
+    """The first *kind* node (the cut's extrude) under *node*."""
+    for c in node.children:
+        if c.type == kind:
+            return c
+        found = _tool_in(c, kind)
+        if found is not None:
+            return found
+    return None
 
 
 def _finish_rib(window, group):

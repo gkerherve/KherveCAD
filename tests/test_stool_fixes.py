@@ -40,3 +40,30 @@ def test_two_apart_rectangles_still_extrude_at_once():
     faces = sketch_regions.faces([r1, r2])
     keep = sketch_regions.solid_faces([r1, r2], faces)
     assert not sketch_regions._dividing_line([r1, r2], faces, keep)
+
+
+def test_a_face_sketch_cut_opens_its_window():
+    """Leaving a Cut sketch cuts AND opens the Extruded Cut window, as
+    a Boss does, so its end condition can be chosen (the stool's bite)."""
+    from PyQt5.QtWidgets import QApplication
+    from khervecad import cut_feature
+    from khervecad.mainwindow import MainWindow
+    app = QApplication.instance() or QApplication([])
+    win = MainWindow()
+    try:
+        m = win.model
+        part = m.add_node("cube", dict(width=40, depth=40, height=10),
+                          parent=m.root)
+        group = m.add_node("union", {}, parent=m.root, name="Sketch")
+        group.params[cut_feature.KEY] = "extruded_cut"
+        group.params.update(z=10.0)
+        m.add_node("circle", dict(x=20, y=20, radius=5), parent=group)
+        win._cut_parts = {id(group): part}
+        app.processEvents()
+        assert cut_feature.finish(win, group) is not None
+        app.processEvents()
+        panel = getattr(win, "_extrude_panel", None)
+        assert panel is not None and panel.isVisible()
+    finally:
+        win._dirty = False
+        win.close()
