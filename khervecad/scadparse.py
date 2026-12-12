@@ -621,7 +621,9 @@ class Parser:
         if value is not None:
             self.scope[name] = value
         self.bound.add(name)
-        if linked:
+        if linked or name == "kcad_constraints":
+            # (a sketch's relations, written as a list of rows: kept as
+            # written — the literal drops the quotes round the refs)
             param = source                   # h = w * 2 follows w
         elif isinstance(value, bool):
             param = value

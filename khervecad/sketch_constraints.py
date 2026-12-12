@@ -1015,6 +1015,25 @@ def _b_constraints(parser, positional, named):
 BUILDERS = {"kcad_constraints": _b_constraints}
 
 
+def _short_row(row):
+    """A row written as an OpenSCAD list — ``["length", "0.e0", 50]``:
+    the kind, then the refs, then the value (a number or an expression
+    string after the refs) — as the dict the solver keeps."""
+    if not row or not isinstance(row[0], str) or row[0] not in KINDS:
+        return None
+    refs, value = [], None
+    for cell in row[1:]:
+        if isinstance(cell, str) and "." in cell and \
+                cell.split(".")[0].isdigit():
+            refs.append(cell)
+        elif value is None:
+            value = cell
+    out = {"kind": row[0], "refs": refs}
+    if value is not None:
+        out["value"] = value
+    return out
+
+
 def take(container):
     """Move parsed constraint rows onto *container*: the assignment
     `kcad_constraints = "…";` (or an older file's kcad_constraints(…)
@@ -1031,11 +1050,28 @@ def take(container):
             try:
                 found = json.loads(text)
             except ValueError:
-                found = []
+                try:              # the list form, as the parser wrote it
+                    import ast
+                    found = ast.literal_eval(text)
+                except (ValueError, SyntaxError):
+                    found = []
+            found = [_short_row(r) if isinstance(r, list) else r
+                     for r in found] if isinstance(found, list) else []
+            found = [r for r in found if r]
         if found is not None:
             container.remove(child)
             if found:
                 container.params[KEY] = found
+    for row in container.params.get(KEY) or ():
+        # written by hand: `{"kind": "fix", "refs": ["0.v0"]}` holds the
+        # point where it is drawn (the solver crashed on the missing at)
+        if isinstance(row, dict) and row.get("kind") == "fix" and \
+                "at" not in row:
+            try:
+                node, name = entity(container, row["refs"][0])
+                row["at"] = list(_point(node, name, {}))
+            except Exception:
+                pass
 
 
 def uses(root):

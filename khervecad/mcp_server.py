@@ -278,7 +278,30 @@ axis through ANY point with `v = [vx, vy, vz], centre = [cx, cy, cz]` \
 open = "top") { … }` hollows a solid into an even-walled shell (a cup: \
 open = "top"; "none" for a closed hollow), and `kcad_fillet(radius = 2, \
 kind = "round", edges = [[x1, y1, z1, x2, y2, z2], ...]) { … }` rounds \
-the edges listed (get them from list_edges, or use fillet_edges). \
+the edges listed (get them from list_edges, or use fillet_edges); an \
+edge may also be ONE point on it, `edges = [[20, 0, 20]]` (the middle \
+of the edge, never a corner). A chamfer is kind = "chamfer" with radius \
+= its setback; an UNEVEN one adds `distance2 = 2` (distance-distance) \
+or `angle = 30` (angle-distance, degrees off the first face), `flip = \
+true` to swap the faces. apply_code's `errors` lists an edge it did not \
+find. A DRAFTED extrusion (a mould taper, a frustum) is `kcad_draft( \
+angle = 20) linear_extrude(33) square(120, center = true);` — every \
+side tilted by the angle from the bottom (neutral = "top" from the \
+top), any profile, holes included; never a hull of thin slabs. \
+SKETCH RELATIONS IN CODE — never solve a tangent point, an arc centre \
+or an angle on paper: draw the shapes roughly in one group and write \
+`kcad_constraints = [["fix", "0.v0"], ["horizontal", "0.e0"], \
+["length", "0.e0", 50], ["tangent", "0.e2", "1.o"], ["radius", "1.o", \
+8]];` FIRST in that group. Refs are "<child index>.<entity>": polygon \
+v<i> (corner) / e<i> (side from v<i>), line p1 p2 m (middle) l (the \
+line), circle c (centre) o (the circle), rect v0-v3 e0-e3 c. Kinds: \
+coincident, horizontal, vertical, parallel, perpendicular, tangent, \
+equal, concentric, collinear, midpoint, symmetric, fix (no point = \
+where it is drawn), point_on, and the sizes distance, hdistance, \
+vdistance, length, point_line, radius, diameter, angle (a value may be \
+an expression of the document's variables). apply_code solves them and \
+answers `sketches` [{ok, dof}] — dof 0 = fully defined; the solved \
+numbers are then in the tree (get_code shows them). \
 A SolidWorks-style Boss or Cut FROM A SKETCH (lines, arcs, \
 circles drawn in a face / plane sketch) is sketch_feature on the \
 sketch — it extrudes the AREA the lines close, holes left out; never \

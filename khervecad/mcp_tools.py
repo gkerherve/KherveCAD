@@ -1605,6 +1605,23 @@ class McpToolExecutor:
                 result["errors"] = bad[:12]
         except Exception:                    # pragma: no cover
             pass
+        try:
+            # sketches whose relations were written in the code: solved
+            # on the way in — say whether they hold and what is free
+            from . import sketch_constraints as sc
+            solved = []
+            for n in model.root.walk():
+                if not sc.rows(n):
+                    continue
+                rep = sc.solve(n, write=False)
+                solved.append({"id": n.id, "name": n.name,
+                               "ok": bool(rep.get("ok")),
+                               "dof": rep.get("dof"),
+                               "redundant": rep.get("redundant")})
+            if solved:
+                result["sketches"] = solved[:12]
+        except Exception:                    # pragma: no cover
+            pass
         return result
 
     # ── Parts and assemblies ────────────────────────────────────
