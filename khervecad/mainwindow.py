@@ -2155,15 +2155,20 @@ class MainWindow(QMainWindow):
                 m = mesh.ancestor_matrix(node, env, stop=iso)
             except Exception:
                 continue
-            spots = [((e[0] + e[3]) / 2, (e[1] + e[4]) / 2,
-                      (e[2] + e[5]) / 2)
-                     for e in node.params.get("edges") or [] if len(e) >= 6]
-            spots += [tuple(f[:3]) for f in node.params.get("faces") or []
+            # each label knows its row, so a right-click on it can take
+            # that edge out or delete the fillet (view3d_menu)
+            spots = [(((e[0] + e[3]) / 2, (e[1] + e[4]) / 2,
+                       (e[2] + e[5]) / 2), ("edges", k))
+                     for k, e in enumerate(node.params.get("edges") or [])
+                     if len(e) >= 6]
+            spots += [(tuple(f[:3]), ("faces", k))
+                      for k, f in enumerate(node.params.get("faces") or [])
                       if len(f) >= 3]
-            for p in spots:
+            for p, (key, k) in spots:
                 out.append((tuple(m[i][0] * p[0] + m[i][1] * p[1] +
                                   m[i][2] * p[2] + m[i][3]
-                                  for i in range(3)), text))
+                                  for i in range(3)), text,
+                            (node.id, key, k)))
         return out
 
     def _queue_part_renders(self, root):

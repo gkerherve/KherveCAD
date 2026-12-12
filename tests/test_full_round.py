@@ -102,3 +102,40 @@ def test_the_button_takes_side_centre_side_clicks(window):
     assert not panel.isVisible()
     tris = mesh.tessellate(window.model.root)
     assert 76 * 60 * 60 - _vol(tris) == pytest.approx(LOST, rel=0.01)
+
+
+def test_the_boxes_name_their_faces_and_a_click_empties_one(window):
+    """2026-12-12, the user: the boxes said only "Face", so a wrong
+    click could not be seen or taken back."""
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtTest import QTest
+    from khervecad import fillet_pick, scadparse
+    cube = scadparse.parse_scad(BLOCK)[0].children[0]
+    window.model.root.add(cube)
+    window.model.structure_changed.emit()
+    window.builder.active_tree().select_nodes([cube])
+    window._apply_operation("full_round")
+    node = next(n for n in window.model.root.walk()
+                if n.type == "full_round")
+    panel = window._full_round_panel
+    world = fillet_pick.meshes(window, node)[0]
+
+    def face(test):
+        return next(t for t in world if all(test(v) for v in t))
+    window.view3d._pick_cb({"kind": "face", "tris": [
+        face(lambda v: abs(v[1]) < 1e-6)]}, node)
+    window.view3d._pick_cb({"kind": "face", "tris": [
+        face(lambda v: abs(v[2]) < 1e-6)]}, node)        # wrong: bottom
+    assert "facing -Y at y = 0" in panel.boxes["side1"].body.text()
+    assert "facing -Z at z = 0" in panel.boxes["centre"].body.text()
+    QTest.mouseClick(panel.boxes["centre"], Qt.LeftButton)
+    assert "click a face" in panel.boxes["centre"].body.text()
+    window.view3d._pick_cb({"kind": "face", "tris": [
+        face(lambda v: abs(v[2] - 60) < 1e-6)]}, node)
+    window.view3d._pick_cb({"kind": "face", "tris": [
+        face(lambda v: abs(v[1] - 60) < 1e-6)]}, node)
+    assert "facing +Z at z = 60" in panel.boxes["centre"].body.text()
+    assert "facing +Y at y = 60" in panel.boxes["side2"].body.text()
+    assert len(node.params["pick"]) == 3
+    assert node.params["pick"][1][2] == pytest.approx(60)
+    panel.ok.click()

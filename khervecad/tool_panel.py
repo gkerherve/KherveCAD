@@ -15,6 +15,8 @@ built from rows:
 - `choice(caption, options, value, on_change)` — a drop-down;
 - `number(caption, value, on_change, suffix)` — a spin box;
 - `check(caption, value, on_change)`, `section(title)`, `hint(text)`;
+- `picklist(caption, on_remove)` — what was clicked, one named row each,
+  taken out again by Remove, Delete or a double-click;
 - OK / Cancel (`set_ok_enabled`), Enter / Esc are the view's.
 
 Copyright (C) 2026 Gwilherm Kerherve
@@ -25,7 +27,7 @@ the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
 """
 
-from PyQt5.QtCore import QEvent, QPoint, Qt
+from PyQt5.QtCore import QEvent, QObject, QPoint, Qt
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFrame,
                              QGridLayout, QHBoxLayout, QLabel, QLayout,
                              QPushButton, QVBoxLayout, QWidget)
@@ -57,6 +59,11 @@ QPushButton#toolCancel {{ background: {t['window']}; color: {t['text']};
     padding: 6px 14px; }}
 QPushButton#toolCancel:hover {{ background: {t['hover']}; }}
 """
+
+
+def language_tr(text):
+    from . import language
+    return language.tr(text)
 
 
 class _Box(QFrame):
@@ -192,6 +199,95 @@ class ToolPanel(QFrame):
         self.boxes[key] = box
         self._grid = None
         return box
+
+    def picklist(self, key, caption, on_remove, on_current=None):
+        """A box listing what was picked, one row each (2026-12-12, the
+        user: the Fillet's edges were clicked but never shown, so a wrong
+        one could not be seen or taken out — "a bit like the Mirror").
+        `set_picks(key, [(label, data)])` fills it; Remove, the Delete
+        key or a double-click calls *on_remove(data)*; *on_current(data
+        or None)* follows the row selected."""
+        from PyQt5.QtWidgets import (QHBoxLayout, QListWidget,
+                                     QPushButton)
+        box = QFrame(self)
+        box.setObjectName("toolBox")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(8, 5, 8, 6)
+        lay.setSpacing(3)
+        head = QHBoxLayout()
+        cap = QLabel(caption, box)
+        cap.setObjectName("toolBoxCaption")
+        head.addWidget(cap)
+        head.addStretch(1)
+        remove = QPushButton(language_tr("Remove"), box)
+        remove.setEnabled(False)
+        head.addWidget(remove)
+        lay.addLayout(head)
+        lst = QListWidget(box)
+        lst.setFixedWidth(WIDTH - 44)
+        lst.setMaximumHeight(150)
+        lst.setFocusPolicy(Qt.ClickFocus)
+        lay.addWidget(lst)
+
+        def take(item=None):
+            item = item or lst.currentItem()
+            if item is not None:
+                on_remove(item.data(Qt.UserRole))
+        remove.clicked.connect(lambda: take())
+        lst.itemDoubleClicked.connect(take)
+
+        def current(item, _prev=None):
+            remove.setEnabled(item is not None)
+            if on_current is not None:
+                on_current(item.data(Qt.UserRole) if item else None)
+        lst.currentItemChanged.connect(current)
+
+        class _Keys(QObject):
+            def eventFilter(self, obj, event):
+                if event.type() == QEvent.ShortcutOverride and \
+                        event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
+                    event.accept()         # not Edit ▸ Delete's: ours
+                    return True
+                if event.type() == QEvent.KeyPress and event.key() in (
+                        Qt.Key_Delete, Qt.Key_Backspace):
+                    take()
+                    return True
+                return False
+        lst._keys = _Keys(lst)
+        lst.installEventFilter(lst._keys)
+        self._body.addWidget(box)
+        self.lists = getattr(self, "lists", {})
+        self.lists[key] = lst
+        lst.remove_button = remove
+        self._grid = None
+        return lst
+
+    def set_picks(self, key, rows):
+        """Fill the picklist *key* with [(label, data)]; the selected
+        row stays selected when its data is still there."""
+        lst = getattr(self, "lists", {}).get(key)
+        if lst is None:
+            return
+        cur = lst.currentItem()
+        keep = cur.data(Qt.UserRole) if cur is not None else None
+        lst.blockSignals(True)
+        lst.clear()
+        again = None
+        for label, data in rows:
+            from PyQt5.QtWidgets import QListWidgetItem
+            item = QListWidgetItem(label, lst)
+            item.setData(Qt.UserRole, data)
+            if keep is not None and data == keep:
+                again = item
+        if again is not None:
+            lst.setCurrentItem(again)
+        lst.blockSignals(False)
+        lst.remove_button.setEnabled(lst.currentItem() is not None)
+        if not rows:
+            lst.addItem(language_tr("— nothing picked yet"))
+            lst.item(0).setFlags(Qt.NoItemFlags)
+        if self.isVisible():
+            self.adjustSize()
 
     def _grid_row(self, caption, widget, key):
         if self._grid is None:

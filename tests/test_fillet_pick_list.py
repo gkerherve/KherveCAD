@@ -1,0 +1,125 @@
+# KherveCAD — GPL-3.0-or-later
+"""The Fillet / Chamfer window lists what was clicked (2026-12-12, the
+user: "we can select lines, but then we don't see those lines selected
+... a bit like the mirror"): a named row per edge or face, the row
+picked lit orange on the part, Remove / Delete takes it out."""
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("KHERVECAD_DISABLE_ENGINE", "1")
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def setup(app):
+    from khervecad import toolbar_style
+    from khervecad.mainwindow import MainWindow
+    from khervecad.mcp_tools import McpToolExecutor
+    win = MainWindow()
+    win.resize(1600, 960)
+    toolbar_style.apply(win, "SolidWorks", remember=False)
+    win.show()
+    QTest.qWait(200)
+    ex = McpToolExecutor(win)
+    ex.execute("apply_code", {"code": "cube([40, 30, 20]);"})
+    yield win, ex
+    win._dirty = False
+    win.close()
+
+
+def _pick_two(ex):
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "tab", "name": "Features"},
+        {"do": "press", "button": "fillet"},
+        {"do": "view", "name": "Isometric"},
+        {"do": "click", "in": "3d", "world": [20, 0, 20]},
+        {"do": "click", "in": "3d", "world": [40, 15, 20]}]})
+    assert out["completed"], out.get("stopped")
+
+
+def _rows(lst):
+    return [lst.item(i).text() for i in range(lst.count())]
+
+
+def test_each_click_is_a_named_row(setup):
+    win, ex = setup
+    _pick_two(ex)
+    lst = win._fillet_panel.lists["picks"]
+    rows = _rows(lst)
+    assert len(rows) == 2
+    assert rows[0].startswith("Edge 1") and "40.0 mm" in rows[0]
+    assert rows[1].startswith("Edge 2") and "30.0 mm" in rows[1]
+
+
+def test_a_row_lights_its_edge_and_is_removed(setup):
+    win, ex = setup
+    _pick_two(ex)
+    view = win.view3d
+    lst = win._fillet_panel.lists["picks"]
+    lst.setCurrentRow(1)
+    hot = [p for ln in view.pick_lines_hot for p in ln]
+    assert hot and all(abs(float(p[0]) - 40) < 1e-6 for p in hot)
+    lst.setFocus()
+    QTest.keyClick(lst, Qt.Key_Delete)
+    assert len(_rows(lst)) == 1 and _rows(lst)[0].startswith("Edge 1")
+    assert view.pick_lines_hot == []
+    # OK applies only the edge left
+    ex.execute("mouse_script", {"speed": 0, "steps": [{"do": "ok"}]})
+    f = next(n for n in win.model.root.walk() if n.type == "fillet")
+    assert len(f.params["edges"]) == 1
+    assert abs(float(f.params["edges"][0][1])) < 1e-6   # y = 0 edge
+
+
+def _filleted(win, ex):
+    cube = next(n for n in win.model.root.walk() if n.type == "cube")
+    out = ex.execute("fillet_edges", {
+        "node_id": cube.id, "radius": 3,
+        "edges": [[0, 0, 20, 40, 0, 20], [40, 0, 20, 40, 30, 20]]})
+    assert "error" not in out
+    f = next(n for n in win.model.root.walk() if n.type == "fillet")
+    win.builder.active_tree().select_nodes([f])
+    QTest.qWait(100)
+    win.view3d.grab()                       # paint: the labels are placed
+    return f
+
+
+def _menu_texts(win, f, key, index):
+    from PyQt5.QtWidgets import QMenu
+    from khervecad import view3d_menu
+    menu = QMenu(win)                        # kept alive by the window
+    view3d_menu.fillet_menu(win, menu, f, key, index)
+    return {a.text(): a for a in menu.actions() if a.text()}
+
+
+def test_the_R_label_is_found_under_the_mouse(setup):
+    win, ex = setup
+    f = _filleted(win, ex)
+    from khervecad import view3d_menu
+    hits = win.view3d.label_hits
+    assert len(hits) == 2
+    pos = hits[1][0].center().toPoint()
+    assert view3d_menu.feature_label_at(win, pos) == (f, "edges", 1)
+    acts = _menu_texts(win, f, "edges", 1)
+    assert "Remove this edge from the fillet" in acts
+    acts["Remove this edge from the fillet"].trigger()
+    assert f.params["edges"] == [[0, 0, 20, 40, 0, 20]]
+
+
+def test_delete_fillet_keeps_the_part(setup):
+    win, ex = setup
+    f = _filleted(win, ex)
+    _menu_texts(win, f, "edges", 0)[
+        "Delete Fillet (keep the part)"].trigger()
+    assert not any(n.type == "fillet" for n in win.model.root.walk())
+    assert ex.execute("mass_properties", {})["volume"] == \
+        pytest.approx(40 * 30 * 20, rel=1e-6)

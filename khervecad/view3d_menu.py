@@ -83,6 +83,69 @@ def delete_dimension(window, cont, index):
     window.view3d.update()
 
 
+def feature_label_at(window, pos):
+    """(fillet node, "edges" / "faces", row index) of the R / C label
+    under *pos*, or None."""
+    from PyQt5.QtCore import QPointF
+    for rect, ref in getattr(window.view3d, "label_hits", None) or []:
+        if rect.adjusted(-3, -3, 3, 3).contains(QPointF(pos)):
+            node = window.model.find(ref[0])
+            if node is not None:
+                return node, ref[1], ref[2]
+    return None
+
+
+def remove_fillet_row(window, node, key, index):
+    """Take one edge / face out of a fillet; the last one gone, the
+    fillet goes and the part is left unrounded."""
+    rows = [list(r) for r in node.params.get(key) or []]
+    if not 0 <= index < len(rows):
+        return
+    del rows[index]
+    other = "faces" if key == "edges" else "edges"
+    if not rows and not node.params.get(other):
+        delete_fillet(window, node)
+        return
+    window.model.set_param(node, key, rows)
+
+
+def delete_fillet(window, node):
+    """The fillet removed, what it rounded kept as it was (one undo)."""
+    if node.parent is not None:
+        window.model.ungroup(node)
+        window.statusBar().showMessage(
+            language.tr("Fillet deleted — the edges are sharp again."),
+            5000)
+
+
+def fillet_menu(window, menu, node, key, index):
+    """The right-click on a fillet's R10 / chamfer's C2 label (2026-12-12,
+    the user: a Smart Dimension has Delete dimension, a fillet's label had
+    nothing)."""
+    from . import icons
+    tr = language.tr
+    chamfer = node.params.get("kind") == "chamfer"
+    what = tr("Chamfer") if chamfer else tr("Fillet")
+    menu.addSection(f"{what} {node.name}")
+
+    def edit():
+        from . import fillet_pick
+        window.builder.active_tree().select_nodes([node])
+        fillet_pick.start(window, node)
+    menu.addAction(icons.icon("mdi.pencil"),
+                   tr("Edit {what} (size, edges)…").format(what=what),
+                   edit)
+    menu.addAction(icons.icon("mdi.minus-circle-outline"),
+                   tr("Remove this edge from the {what}").format(
+                       what=what.lower()) if key == "edges" else
+                   tr("Remove this face from the {what}").format(
+                       what=what.lower()),
+                   lambda: remove_fillet_row(window, node, key, index))
+    menu.addAction(icons.icon("mdi.delete"),
+                   tr("Delete {what} (keep the part)").format(what=what),
+                   lambda: delete_fillet(window, node))
+
+
 def context_menu(window, pos):
     """Right-click (a click, not a drag) in the 3D view."""
     from PyQt5.QtWidgets import QMenu
@@ -112,7 +175,10 @@ def context_menu(window, pos):
                    lambda: stop_tool.stop(window))
     menu.addSeparator()
     dim = dimension_at(window, pos)
-    if dim is not None:
+    feature = feature_label_at(window, pos)
+    if feature is not None and dim is None:
+        fillet_menu(window, menu, *feature)
+    elif dim is not None:
         rect, cont, index = dim
         menu.addSection(tr("Smart Dimension"))
         menu.addAction(icons.icon("mdi.pencil"), tr("Edit value…"),
