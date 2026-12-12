@@ -3,7 +3,12 @@ name: Linux build
 # Freezes KherveCAD with PyInstaller on Linux (x86_64), bundles the pinned
 # OpenSCAD snapshot (its AppImage, extracted, under openscad/ where
 # engine.bundled_openscad looks), and makes a portable .tar.gz and an
-# AppImage. Uploads a workflow artifact only — publishing is separate.
+# AppImage, plus .deb and .rpm packages. A second job freezes it on arm64
+# (Raspberry Pi 4/5 with 64-bit Raspberry Pi OS, other arm64 Linux) into a
+# .deb and a tar.gz: PyQt5 has no arm64 wheel, so it takes Ubuntu's
+# python3-pyqt5, and OpenSCAD publishes no arm64 build, so the .deb depends
+# on the distribution's openscad package (found on PATH by the engine).
+# Uploads workflow artifacts only — publishing is separate.
 
 on:
   workflow_dispatch:
@@ -91,10 +96,94 @@ jobs:
           cp dist/KherveCAD-$VERSION-x86_64.AppImage dist/KherveCAD-x86_64.AppImage
           ls -lh dist/*.AppImage dist/*.tar.gz
 
+
+      - name: Debian and RPM packages
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y ruby ruby-dev rpm build-essential
+          sudo gem install --no-document fpm
+          R=pkgroot; mkdir -p $R/opt $R/usr/bin $R/usr/share/applications $R/usr/share/icons/hicolor/256x256/apps
+          cp -a dist/KherveCAD $R/opt/KherveCAD
+          ln -s /opt/KherveCAD/KherveCAD $R/usr/bin/khervecad
+          cp packaging/khervecad.png $R/usr/share/icons/hicolor/256x256/apps/khervecad.png
+          printf '[Desktop Entry]\nType=Application\nName=kCAD\nComment=Parametric CAD on OpenSCAD\nExec=khervecad %%F\nIcon=khervecad\nCategories=Graphics;Engineering;\nMimeType=application/x-openscad;\n' > $R/usr/share/applications/khervecad.desktop
+          COMMON="-s dir -C $R -n khervecad -v $VERSION --license GPL-3.0 --url https://github.com/gkerherve/KherveCAD --maintainer KherveTools --description kCAD"
+          fpm $COMMON -t deb -a amd64 -d libxkbcommon-x11-0 -d libxcb-cursor0 -d libgl1 -d libegl1 -d libfuse2 -p dist/KherveCAD-$VERSION-amd64.deb .
+          fpm $COMMON -t rpm -a x86_64 --rpm-rpmbuild-define "_build_id_links none" --rpm-auto-add-directories -p dist/KherveCAD-$VERSION-x86_64.rpm .
+          cp dist/KherveCAD-$VERSION-amd64.deb dist/KherveCAD-amd64.deb
+          cp dist/KherveCAD-$VERSION-x86_64.rpm dist/KherveCAD-x86_64.rpm
+          ls -lh dist/*.deb dist/*.rpm
+
       - uses: actions/upload-artifact@v4
         with:
           name: KherveCAD-${{ env.VERSION }}-linux
           path: |
             dist/*.AppImage
             dist/*-linux-x86_64.tar.gz
+            dist/*.deb
+            dist/*.rpm
+          if-no-files-found: error
+
+  arm64:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: System Python and Qt (no PyQt5 arm64 wheel exists)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv python3-dev python3-pyqt5 python3-pyqt5.qtsvg python3-pyqt5.qtopengl \
+            libxkbcommon-x11-0 libxcb-cursor0 libegl1 libgl1 libglu1-mesa openscad xvfb ruby ruby-dev build-essential
+          sudo gem install --no-document fpm
+
+      - name: Python dependencies
+        run: |
+          /usr/bin/python3 -m venv --system-site-packages venv
+          . venv/bin/activate
+          python -m pip install --upgrade pip
+          grep -v -i '^PyQt5' requirements.txt > req-arm.txt
+          pip install -r req-arm.txt || pip install qtawesome numpy manifold3d imageio-ffmpeg certifi pillow
+          pip install pyinstaller
+          python -c "import PyQt5.QtWidgets, qtawesome, numpy; print('ok')"
+
+      - name: Version and freeze
+        run: |
+          set -euo pipefail
+          . venv/bin/activate
+          VERSION=$(python -c "import sys; sys.path.insert(0,'packaging'); import build_installer as b; print(b.write_version())" | tail -1 | cut -d+ -f1)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          python -m PyInstaller packaging/KherveCAD.spec --noconfirm
+          test -x dist/KherveCAD/KherveCAD
+
+      - name: Launch check (headless, 15 s)
+        run: |
+          set +e
+          QT_QPA_PLATFORM=offscreen timeout 15 dist/KherveCAD/KherveCAD; rc=$?
+          echo "exit $rc"; test $rc -eq 124 -o $rc -eq 0
+
+      - name: tar.gz and .deb (arm64, Raspberry Pi OS 64-bit)
+        run: |
+          set -euo pipefail
+          tar -C dist -czf dist/KherveCAD-$VERSION-linux-arm64.tar.gz KherveCAD
+          R=pkgroot; mkdir -p $R/opt $R/usr/bin $R/usr/share/applications $R/usr/share/icons/hicolor/256x256/apps
+          cp -a dist/KherveCAD $R/opt/KherveCAD
+          ln -s /opt/KherveCAD/KherveCAD $R/usr/bin/khervecad
+          cp packaging/khervecad.png $R/usr/share/icons/hicolor/256x256/apps/khervecad.png
+          printf '[Desktop Entry]\nType=Application\nName=kCAD\nComment=Parametric CAD on OpenSCAD\nExec=khervecad %%F\nIcon=khervecad\nCategories=Graphics;Engineering;\nMimeType=application/x-openscad;\n' > $R/usr/share/applications/khervecad.desktop
+          fpm -s dir -C $R -t deb -a arm64 -n khervecad -v $VERSION --license GPL-3.0 \
+            --url https://github.com/gkerherve/KherveCAD --maintainer KherveTools --description kCAD \
+            -d openscad -d libxkbcommon-x11-0 -d libgl1 -d libegl1 \
+            -p dist/KherveCAD-$VERSION-arm64.deb .
+          cp dist/KherveCAD-$VERSION-arm64.deb dist/KherveCAD-arm64.deb
+          ls -lh dist/*.deb dist/*.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KherveCAD-${{ env.VERSION }}-linux-arm64
+          path: |
+            dist/*.deb
+            dist/*-linux-arm64.tar.gz
           if-no-files-found: error
