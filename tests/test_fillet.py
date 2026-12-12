@@ -228,7 +228,7 @@ def test_fillet_validation(app):
     doc.add_node("cube", parent=nested)
     gone = doc.add_node("fillet", dict(edges=[[0, 15, 20, 40, 15, 20]]))
     doc.add_node("cube", parent=gone)
-    short = doc.add_node("fillet", dict(edges=[[0, 0, 0]]))
+    short = doc.add_node("fillet", dict(edges=[[0, 0]]))
     doc.add_node("cube", parent=short)
     errors = validate(doc.root)
     assert "empty" in errors[empty.id]
