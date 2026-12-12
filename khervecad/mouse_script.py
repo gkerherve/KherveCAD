@@ -83,6 +83,28 @@ _KEYS = {"escape": Qt.Key_Escape, "esc": Qt.Key_Escape,
          "home": Qt.Key_Home, "end": Qt.Key_End, "f5": Qt.Key_F5}
 
 
+def _arc_middle(node, ent):
+    """The middle of an arc (a line with a bulge) for entity '', 'o' or
+    'l', else None. Bulge is DXF's tan(sweep / 4): the arc bows to the
+    LEFT of p1 -> p2 when negative, by a sagitta of bulge x half chord."""
+    if node.type != "line" or ent not in ("", "o", "l"):
+        return None
+    p = node.params
+    try:
+        bulge = float(p.get("bulge") or 0)
+        x1, y1, x2, y2 = (float(p[k]) for k in ("x1", "y1", "x2", "y2"))
+    except (TypeError, ValueError, KeyError):
+        return None
+    if not bulge:
+        return None
+    dx, dy = x2 - x1, y2 - y1
+    c = (dx * dx + dy * dy) ** 0.5
+    if c == 0:
+        return None
+    s = -bulge * c / 2
+    return ((x1 + x2) / 2 - dy / c * s, (y1 + y2) / 2 + dx / c * s)
+
+
 class ScriptError(Exception):
     pass
 
@@ -554,9 +576,12 @@ class Player:
         if node is None:
             raise ScriptError(f"no shape named {name!r}")
         ent = str(on.get("entity") or "")
+        arc = _arc_middle(node, ent)
         try:
-            kind = sc.kind_of(node, ent)
-            if kind == "point":
+            kind = "arc" if arc is not None else sc.kind_of(node, ent)
+            if kind == "arc":
+                x, y = arc
+            elif kind == "point":
                 x, y = sc._point(node, ent, {})
             elif kind == "line":
                 a, b = sc._line(node, ent, {})
@@ -568,7 +593,7 @@ class Player:
             raise ScriptError(
                 f"{name} has no entity {ent!r} (rect: v0-v3 corners, "
                 "e0-e3 sides; polygon: v<i>, e<i>; line: p1, p2, l; "
-                "circle: c centre, o rim)")
+                "circle: c centre, o rim; arc: o or nothing = its middle)")
         scene = self.win.view2d.scene()
         item = getattr(scene, "_items", {}).get(node.id)
         if item is None:

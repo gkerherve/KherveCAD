@@ -284,3 +284,17 @@ def test_a_prop_value_is_typed_or_refused(setup):
     bad = ex.execute("mouse_script", {"speed": 0, "steps": [
         {"do": "prop", "field": "height"}]})
     assert "give the value" in bad["steps"][0]["error"]
+
+
+def test_an_arc_is_clicked_at_its_middle():
+    """{shape, entity: 'o'} on an arc (a line with a bulge) clicks the
+    arc itself: the tire's R30 had no entity the script knew."""
+    from khervecad.model import CadNode
+    from khervecad.mouse_script import _arc_middle
+    arc = CadNode("line", "Line 4", params=dict(
+        x1=125, y1=25, x2=125, y2=0, bulge=-0.218258))
+    x, y = _arc_middle(arc, "o")
+    assert abs(x - 127.728) < 1e-3 and abs(y - 12.5) < 1e-9
+    assert _arc_middle(arc, "p1") is None
+    straight = CadNode("line", "Line 1", params=dict(x1=0, y1=0, x2=1, y2=0))
+    assert _arc_middle(straight, "") is None
