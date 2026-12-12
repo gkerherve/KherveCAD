@@ -1386,6 +1386,10 @@ def _merged(rows):
         return tris
 
 
+#: a preview $fn this fine is a measuring pass, not a picture
+FINE_FN = 128
+
+
 def baked(node, env) -> dict:
     """compute() for a fillet node, cached by content: the children's
     local mesh and the node's parameters.
@@ -1437,10 +1441,18 @@ def baked(node, env) -> dict:
             names = face_names.names(node, env, src)
         except Exception:
             names = None
+        detail = int(_num(p.get("detail", 6), env, 6.0))
+        if isinstance(mesh._FN_OVERRIDE, (int, float)) and \
+                mesh._FN_OVERRIDE >= FINE_FN:
+            # the mass's true-circle passes ($fn 128 and 256): the round
+            # refines with the circles, a quarter of their segments, so
+            # its facets are extrapolated away too (a 6-segment R8 left
+            # the Small hollow box 0.6 % heavy)
+            detail = max(detail, int(mesh._FN_OVERRIDE) // 4)
         result = compute(src, p.get("edges") or [],
                          _num(p.get("radius", 2.0), env, 2.0),
                          str(p.get("kind", "round")),
-                         int(_num(p.get("detail", 6), env, 6.0)),
+                         detail,
                          faces=p.get("faces") or [], places=places,
                          names=names, named=named,
                          uneven_=uneven(p, env))

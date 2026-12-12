@@ -88,4 +88,4 @@ def test_r8_on_a_7mm_upright_edge_rounds_it(setup):
     assert out["completed"], out.get("stopped")
     vol = ex.execute("mass_properties", {})["volume_mm3"]
     want = 50 * 28 * 7 - (1 - 3.14159265 / 4) * 64 * 7
-    assert vol == pytest.approx(want, rel=2e-3)
+    assert vol == pytest.approx(want, rel=2e-4)   # true circles
