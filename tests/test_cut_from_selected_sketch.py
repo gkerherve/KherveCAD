@@ -140,3 +140,50 @@ def test_sketch_with_a_fillet_selected_asks_for_a_face(setup):
                {"do": "press", "button": "create_sketch"}])
     assert not out["screen"]["sketch_mode"], out["screen"]
     assert win.view3d._pick_cb is not None      # a face click is asked
+
+
+def test_one_shape_of_a_plane_sketch_cuts_the_whole_sketch(setup):
+    """A bore and a patterned bolt hole sketched on the Top plane; the
+    bore alone selected, Extruded Cut: every hole is cut (the patterned
+    ones were left standing)."""
+    win, ex = setup
+    run = lambda steps: ex.execute(          # noqa: E731
+        "mouse_script", {"speed": 0, "picture": False, "steps": steps})
+    out = run([
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"},
+        {"do": "press", "button": "circle"},
+        {"do": "click", "in": "sketch", "at": [0, 0]},
+        {"do": "click", "in": "sketch", "at": [50, 0]},
+        {"do": "tab", "name": "Features"},
+        {"do": "press", "button": "linear_extrude"},
+        {"do": "choose", "field": "direction", "text": "Symmetric"},
+        {"do": "type", "field": "height", "text": "10"}, {"do": "ok"},
+        {"do": "tab", "name": "Sketch"},
+        {"do": "press", "button": "create_sketch"},
+        {"do": "click", "in": "3d", "plane": "Top"},
+        {"do": "frame", "rect": [-60, -60, 120, 120]},
+        {"do": "press", "button": "circle"},
+        {"do": "click", "in": "sketch", "at": [0, 0]},
+        {"do": "click", "in": "sketch", "at": [15, 0]},
+        {"do": "click", "in": "sketch", "at": [35, 0]},
+        {"do": "click", "in": "sketch", "at": [40, 0]},
+        {"do": "key", "key": "Escape", "in": "sketch"},
+        {"do": "press", "button": "sk_cpattern"},
+        {"do": "type", "field": "count", "text": "4"},
+        {"do": "ok"},
+        {"do": "press", "button": "create_sketch"}])
+    assert out["completed"], out.get("stopped")
+    bore = [n for n in win.model.root.walk() if n.type == "circle"][1]
+    out = run([{"do": "tab", "name": "Features"},
+               {"do": "tree", "name": bore.name},
+               {"do": "press", "button": "extruded_cut"},
+               {"do": "choose", "field": "extent",
+                "text": "Through All - Both"},
+               {"do": "ok"}])
+    assert out["completed"], out.get("stopped")
+    import math
+    vol = ex.execute("mass_properties", {})["volume_mm3"]
+    want = math.pi * (50 ** 2 - 15 ** 2 - 4 * 5 ** 2) * 10
+    assert vol == pytest.approx(want, rel=0.01)

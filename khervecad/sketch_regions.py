@@ -1588,6 +1588,36 @@ def extrude_targets(nodes):
     return uniq
 
 
+def whole_sketch(nodes):
+    """ONE shape of a sketch on a main plane selected: the whole sketch
+    — its loose sibling shapes and sketch patterns — as SolidWorks takes
+    a sketch, not a single entity of it (2026-12-12, the flange
+    coupling: the bore was cut and its patterned bolt holes left
+    standing). Anything else comes back as it is."""
+    from .model import SHAPE_2D
+    if len(nodes) != 1 or nodes[0].category != SHAPE_2D:
+        return nodes
+    node = nodes[0]
+    container = node.parent
+    if container is None or used(container):
+        return nodes
+    from .sketch_focus import FEATURES
+    probe = container
+    while probe is not None:
+        if probe.type in FEATURES:
+            return nodes                # inside a feature: as it is
+        probe = probe.parent
+    if node.params.get("modifier") == "%":
+        return nodes
+    from . import slot2d
+    if node.type == "line" and not slot2d.is_slot(node):
+        # a LINE is the one just drawn, still selected: the regions are
+        # the user's to pick (the lever's Selected Contours)
+        return nodes
+    mates = shapes_of(container)
+    return mates if node in mates and len(mates) > 1 else nodes
+
+
 def extrude_selection(window, nodes, cut=False):
     """Extruded Boss on SELECTED sketch shapes — lines, a polygon's
     sides, circles: the area they close is extruded at once, holes left
@@ -1595,7 +1625,12 @@ def extrude_selection(window, nodes, cut=False):
     when the selection is not such a sketch (a single closed shape
     extrudes the usual way)."""
     from .model import SHAPE_2D
-    shapes = [n for n in nodes if n.category == SHAPE_2D]
+    if cut:
+        # a CUT from one selected shape takes its whole sketch (a Boss
+        # with the circle just drawn still selected asks for the regions)
+        nodes = whole_sketch(nodes)
+    shapes = [n for n in nodes if n.category == SHAPE_2D or
+              _pattern_2d(n)]
     if not shapes or len(shapes) != len(nodes):
         return False
     container = shapes[0].parent
