@@ -1034,6 +1034,18 @@ def test_smart_dimension_shows_and_takes_a_lines_midpoint(view):
     assert far[1] == "l"                           # the line elsewhere
 
 
+def test_a_part_edge_near_its_middle_is_the_edge(view):
+    """A Reference edge (the part's edge copied in) clicked near its
+    middle is the EDGE: the stool's window corner dimensioned to the
+    seat's slanted edge asked for a point-to-point placing click."""
+    m = view.scene().model
+    ref = m.add_node("line", dict(x1=-15, y1=20, x2=15, y2=20, width=0.2),
+                     name="Reference edge")
+    QApplication.processEvents()
+    hit = ui.pick(view.scene(), QPointF(0.5, 20), midpoints=True)
+    assert hit is not None and hit[0] is ref and hit[1] == "l"
+
+
 def test_a_relation_to_a_line_of_another_sketch(view):
     """Parallel between a line and the plate sketch's edge (the thimble's
     tube slope, 2026-12-11): it was refused — "Constraints join shapes of

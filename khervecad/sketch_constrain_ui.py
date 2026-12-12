@@ -257,7 +257,11 @@ def pick(scene, scene_pos, want=None, midpoints=False):
                     d = math.hypot(p[0] - pt[0], p[1] - pt[1])
                     rank = 0
                     if name == "m":
-                        if not midpoints:
+                        if not midpoints or node.name == "Reference edge":
+                            # an edge copied from the PART means the edge
+                            # (face_outline.reference skips its middles
+                            # too): the stool's seat edge clicked near
+                            # its middle became a point, not the line
                             continue
                         # the middle fifth of the line is its MIDPOINT
                         # (5 px round the exact centre, unmarked, was too
