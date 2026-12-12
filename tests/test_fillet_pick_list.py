@@ -123,3 +123,16 @@ def test_delete_fillet_keeps_the_part(setup):
     assert not any(n.type == "fillet" for n in win.model.root.walk())
     assert ex.execute("mass_properties", {})["volume"] == \
         pytest.approx(40 * 30 * 20, rel=1e-6)
+
+
+def test_right_click_a_row_removes_it(setup):
+    win, ex = setup
+    _pick_two(ex)
+    lst = win._fillet_panel.lists["picks"]
+    pos = lst.visualItemRect(lst.item(0)).center()
+    menu = lst.row_menu(pos)
+    acts = [a for a in menu.actions() if a.text()]
+    assert acts[0].text() == "Remove “Edge 1”"
+    acts[0].trigger()
+    menu.close()
+    assert len(_rows(lst)) == 1 and "30.0 mm" in _rows(lst)[0]

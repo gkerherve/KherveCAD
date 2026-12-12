@@ -236,6 +236,24 @@ class ToolPanel(QFrame):
         remove.clicked.connect(lambda: take())
         lst.itemDoubleClicked.connect(take)
 
+        def menu(pos):
+            """Right-click a row: Remove it (2026-12-12, the user)."""
+            from PyQt5.QtWidgets import QMenu
+            item = lst.itemAt(pos)
+            if item is None or item.data(Qt.UserRole) is None:
+                return None
+            lst.setCurrentItem(item)
+            m = QMenu(lst)
+            m.addAction(language_tr("Remove “{name}”").format(
+                name=item.text().split("  ·  ")[0]),
+                lambda: take(item))
+            lst._menu = m
+            m.popup(lst.viewport().mapToGlobal(pos))
+            return m
+        lst.setContextMenuPolicy(Qt.CustomContextMenu)
+        lst.customContextMenuRequested.connect(menu)
+        lst.row_menu = menu
+
         def current(item, _prev=None):
             remove.setEnabled(item is not None)
             if on_current is not None:
