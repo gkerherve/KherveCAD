@@ -572,6 +572,19 @@ class PropertiesPanel(QScrollArea):
                 editor.setChecked(bool(value))
             elif isinstance(editor, RowsEditor):
                 editor.set_rows(value)
+            elif isinstance(editor, PointsEditor):
+                # a solve or a drag moved the points: the table kept the
+                # clicked ones (the stool's profile read 198, 201 after
+                # its 200 mm dimension) — unless a cell is being typed in
+                if editor.table.state() != editor.table.EditingState and \
+                        editor._read_points() != [[float(p[0]), float(p[1])]
+                                                  for p in value]:
+                    row = editor.table.currentRow()
+                    editor._fill(value)
+                    if 0 <= row < editor.table.rowCount():
+                        editor.table.blockSignals(True)
+                        editor.table.setCurrentCell(row, 0)
+                        editor.table.blockSignals(False)
             elif isinstance(editor, ChoiceBox):
                 editor.set_value(value)
             elif isinstance(editor, QPushButton):

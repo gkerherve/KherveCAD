@@ -138,3 +138,47 @@ def test_polygon_relations_come_from_its_real_sides():
     sc.refresh(m, set())
     p = poly.params["points"]
     assert abs(abs(p[2][0] - p[1][0]) - abs(p[2][1] - p[1][1])) < 1e-6
+
+
+def test_closing_on_the_first_corners_x_beats_square_to_the_last(monkeypatch):
+    """The stool's side profile: (0,0) (225,0) (198,201) then a click at
+    (0, 175) — exactly under the first corner — came out (0.08, 174.4):
+    square to the slanted top beat lining up with the first corner."""
+    from types import SimpleNamespace
+    from khervecad import sketch_line as sl
+    monkeypatch.setattr(sl, "sketch_points", lambda s, skip=None: [
+        (QPointF(0, 0), None, "origin")])
+    monkeypatch.setattr(sl, "_px", lambda s, p: 1.0)
+    pts = [QPointF(0, 0), QPointF(225, 0), QPointF(198, 201)]
+    scene = SimpleNamespace(snap_enabled=False, grid_size=1.0,
+                            _poly_points=pts)
+    pt, info = sl.snap(scene, QPointF(0, 175), pts[-1])
+    assert info["angle"] != "perp"
+    assert pt.x() == pytest.approx(0) and pt.y() == pytest.approx(175)
+
+
+def test_a_polygon_corner_on_the_origin_stays_there():
+    from khervecad import sketch_line as sl
+    m = DocumentModel()
+    poly = m.add_node("polygon", dict(points=[[0, 0], [225, 0],
+                                              [198.26, 201.33], [0, 175]]))
+    sl.polygon_relations(m, poly)
+    rows = sc.rows(m.root)
+    assert any(r["kind"] == "fix" and r["refs"][0].endswith("v0")
+               for r in rows)
+    sc.add(m, m.root, "length", [sc.ref_of(m.root, poly, "e3")], 170.0)
+    sc.refresh(m, set())
+    x, y = sc._point(poly, "v0", {})
+    assert abs(x) < 1e-6 and abs(y) < 1e-6
+
+
+def test_the_points_table_follows_a_solve(app):
+    from khervecad.properties import PropertiesPanel
+    m = DocumentModel()
+    poly = m.add_node("polygon", dict(points=[[0, 0], [10, 0], [10, 10]]))
+    panel = PropertiesPanel(m)
+    panel.set_node(poly)
+    m.set_param(poly, "points", [[0, 0], [12, 0], [12, 10]])
+    QApplication.processEvents()
+    table = panel._editors["points"].table
+    assert table.item(1, 0).text() in ("12", "12.0")

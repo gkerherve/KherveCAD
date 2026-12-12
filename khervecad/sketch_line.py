@@ -240,7 +240,16 @@ def snap(scene, raw, start=None, skip=None):
                     nx, ny = -py / pl, px / pl
                     t = dx * nx + dy * ny
                     off = abs(dx * px + dy * py) / pl
-                    if L > 1e-9 and math.degrees(math.asin(
+                    # lining up with a point's x or y that the cursor is
+                    # nearer to wins: closing the stool's profile on the
+                    # first corner's x came out 0.08 mm off vertical
+                    near = min([abs(q.x() - x) for q, _n, _m in pts] +
+                               [abs(q.y() - y) for q, _n, _m in pts] +
+                               [float("inf")])
+                    px_, py_ = start.x() + t * nx, start.y() + t * ny
+                    lined = near <= _px(scene, ALIGN_PX) and near < \
+                        math.hypot(px_ - x, py_ - y)
+                    if L > 1e-9 and not lined and math.degrees(math.asin(
                             min(1.0, off / L))) < ANGLE_DEG:
                         x, y = start.x() + t * nx, start.y() + t * ny
                         info["angle"] = "perp"
@@ -753,3 +762,13 @@ def polygon_relations(model, node, flags=None):
         if square and not (level(dx, dy) and level(pdx, pdy)):
             add("perpendicular", [sc.ref_of(parent, node, "e%d" % (i - 1)
                                              if i else "e%d" % (n - 1)), e])
+    # a corner drawn ON the sketch's origin stays there, as a line's end
+    # does (the stool's side profile slid 0.2 mm off it at the first
+    # Smart Dimension, and a click on the origin picked the corner again)
+    for i in range(n):
+        try:
+            x, y = sc._point(node, "v%d" % i, {})
+        except (KeyError, TypeError, ValueError, IndexError):
+            continue
+        if abs(x) < 1e-9 and abs(y) < 1e-9:
+            add("fix", [sc.ref_of(parent, node, "v%d" % i)])
