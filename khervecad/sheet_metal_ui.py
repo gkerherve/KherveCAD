@@ -852,13 +852,17 @@ def corner(win):
     def go(spot):
         panel, u, v = spot if spot else (0, 0.0, 0.0)
         dlg, form = _form(win, "Break Corner")
-        f = {"panel": _spin(panel, 0, 999, 0, ""),
-             "u": _spin(u, -1e5, 1e5), "v": _spin(v, -1e5, 1e5),
-             "size": _spin(10.0, 0.1, 1e4)}
-        for name, label in (("panel", "Panel (0 = the base)"),
-                            ("u", "Near U"), ("v", "Near V"),
-                            ("size", "Radius")):
+        # the radius first and focused: after the corner click the size
+        # is what is typed (a typed 12 went into the Panel box)
+        f = {"size": _spin(10.0, 0.1, 1e4),
+             "panel": _spin(panel, 0, 999, 0, ""),
+             "u": _spin(u, -1e5, 1e5), "v": _spin(v, -1e5, 1e5)}
+        for name, label in (("size", "Radius"),
+                            ("panel", "Panel (0 = the base)"),
+                            ("u", "Near U"), ("v", "Near V")):
             form.addRow(language.tr(label), f[name])
+        f["size"].setFocus()
+        f["size"].selectAll()
         chamfer = QCheckBox(language.tr("Chamfer instead of a round"))
         form.addRow("", chamfer)
         got = _ask("sm_corner_form", dlg, lambda: dict(
