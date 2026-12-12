@@ -68,6 +68,16 @@ def win():
 
 
 def _button(win, key):
+    """The ribbon button running *key*; a variant inside a flyout (Wrap
+    ▾ holds Curve deform) is picked from the arrow's menu first, as a
+    user does, so the button then shows it."""
+    from khervecad import ribbon_flyout
+    for b in win.findChildren(ribbon_flyout.FlyoutButton):
+        if b.isVisible():
+            act = next((a for a in b.members() if a.data() == key), None)
+            if act is not None:
+                b._picked(act)
+                return b
     return next(b for b in win.findChildren(QToolButton)
                 if b.isVisible() and b.defaultAction() is not None
                 and b.defaultAction().data() == key)
