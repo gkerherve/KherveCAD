@@ -40,6 +40,9 @@ MAX_ANGLE = 45.0
 #: no vertex moves more than this many times its own draft offset (a
 #: box corner needs sqrt 2, a facet of a 16-sided cylinder 1.02)
 MAX_STRETCH = 3.0
+#: a picked face grows over side facets turning less than this (a round
+#: wall is one face)
+SMOOTH_DEG = 20.0
 _DEFAULTS = {"angle": 3.0, "neutral": "bottom", "pick": []}
 
 
@@ -77,6 +80,34 @@ def _coplanar_region(tris, normals, seed_i):
     return region
 
 
+def _smooth_region(tris, normals, seed_i, side):
+    """The whole ROUND face *seed_i* lies on: side triangles joined to it
+    across an edge whose normals turn less than `SMOOTH_DEG` — a click on
+    a hole's wall drafts the whole wall, as in SolidWorks (a facet at a
+    time it took one click per facet; the Round Spacer, 2026-12-12)."""
+    cos = math.cos(math.radians(SMOOTH_DEG))
+    edges = {}
+    for i in side:
+        ks = [_key(p) for p in tris[i][:3]]
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            edges.setdefault(frozenset((ks[a], ks[b])), []).append(i)
+    by_tri = {}
+    for e, owners in edges.items():
+        for i in owners:
+            by_tri.setdefault(i, []).append(e)
+    region, frontier = {seed_i}, [seed_i]
+    while frontier:
+        i = frontier.pop()
+        for e in by_tri.get(i, ()):
+            for j in edges[e]:
+                if j in region:
+                    continue
+                if sum(normals[i][k] * normals[j][k] for k in range(3)) > cos:
+                    region.add(j)
+                    frontier.append(j)
+    return region
+
+
 def _nearest(tris, pt):
     best, bi = None, None
     for i, t in enumerate(tris):
@@ -100,6 +131,7 @@ def draft_tris(tris, angle, neutral="bottom", picks=()):
             i = _nearest(tris, pt)
             if i is not None and i in side:
                 chosen |= _coplanar_region(tris, normals, i)
+                chosen |= _smooth_region(tris, normals, i, side)
         drafted = chosen & side
     else:
         drafted = side
