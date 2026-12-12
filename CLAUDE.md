@@ -3988,6 +3988,17 @@ into a new module and import.
                        when it lies inside an odd number of the other faces'
                        outer outlines (`_enclosed_odd`) — no closed SHAPE held
                        the circle, so the old nesting rule filled it.
+  - `sweep_feature.py` — SolidWorks' **Swept Boss** window (2026-12-12,
+                       TTT 26WC-033 spiral candlestick by mouse): box 1 a
+                       PROFILE sketch, box 2 a PATH sketch of lines / arcs
+                       (centerlines left out), both clicked in the tree;
+                       OK adds a `sweep` at the scope's end, the path the
+                       sketch's chain (ends joined by DISTANCE `JOIN`, never
+                       a rounding grid), the profile seen in the sweep's
+                       start frame. A sketch's 0, 0 on a plane is the part
+                       origin PROJECTED onto it: tie the profile to where
+                       the path pierces the plane (Midpoint / Coincident to
+                       the path's point copied in), not to 0, 0.
   - `pattern_feature.py` — SolidWorks' **Circular / Linear Pattern** of
                        features and bodies (2026-11-13, the user: "as nice as
                        the circular sketch pattern"): a ToolPanel like Mirror's
