@@ -1038,6 +1038,24 @@ class Player:
                 act.trigger()
                 self.notes.append(f"ran {act.text().replace('&', '')!r}")
                 return True
+        # the window's own QShortcuts too (Esc: stop the tool, else
+        # unselect — a script's Esc on the 3D view left the selection,
+        # 2026-12-12), unless the widget claims the key first, as Qt
+        # asks it with a ShortcutOverride
+        from PyQt5.QtCore import QEvent
+        from PyQt5.QtGui import QKeyEvent
+        from PyQt5.QtWidgets import QShortcut
+        for sc in self.win.findChildren(QShortcut):
+            if not sc.isEnabled() or sc.key() != seq:
+                continue
+            ev = QKeyEvent(QEvent.ShortcutOverride, int(key), mods)
+            ev.ignore()
+            QApplication.sendEvent(widget, ev)
+            if ev.isAccepted():
+                return False
+            sc.activated.emit()
+            self.notes.append("ran the window's %s" % seq.toString())
+            return True
         return False
 
 

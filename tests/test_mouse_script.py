@@ -250,3 +250,21 @@ def test_press_reaches_the_sketch_bar_by_key(setup):
         {"do": "press", "button": "zoom_in"}]})
     assert r["completed"], r
     assert view.transform().m11() > before * 1.1
+
+
+def test_escape_from_behind_clears_the_selection(setup):
+    """Esc on the 3D view from a script while kCAD is behind another
+    app: the window's Esc shortcut (stop, else unselect) never ran and a
+    selected circle stayed selected (the stool's seat bite, 2026-12-12)."""
+    win, ex = setup
+    win.isActiveWindow = lambda: False
+    ex.execute("apply_code", {"code": "cube(10);", "mode": "replace"})
+    QTest.qWait(50)
+    cube = next(n for n in win.model.root.walk() if n.type == "cube")
+    win.builder.active_tree().select_nodes([cube])
+    QTest.qWait(50)
+    assert win.builder.active_tree().selected_nodes()
+    out = ex.execute("mouse_script", {"speed": 0, "steps": [
+        {"do": "key", "key": "Escape", "in": "3d"}]})
+    assert out.get("completed"), out
+    assert not win.builder.active_tree().selected_nodes()
