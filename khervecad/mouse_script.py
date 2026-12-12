@@ -620,7 +620,8 @@ class Player:
     def _entity_point(self, on):
         """The view pixel of a sketch shape's entity AS IT IS NOW:
         {shape: name, entity: 'e2' | 'v0' | 'c' | 'o' | 'p1' | 'l'}. A
-        line or side is clicked at its middle, a circle on its rim at
+        line or side is clicked a third of the way along (its middle is
+        its midpoint), a circle on its rim at
         45 degrees. Coordinates typed beforehand go stale as each
         dimension moves the shape (the cavity's 16.5 missed its edge)."""
         from . import sketch_constraints as sc
@@ -644,8 +645,12 @@ class Player:
             elif kind == "point":
                 x, y = sc._point(node, ent, {})
             elif kind == "line":
+                # a third of the way along, never the middle: the middle
+                # fifth of a line is its MIDPOINT for Smart Dimension, so
+                # "the line" clicked there gave a point (2026-12-12: two
+                # lines meant for an angle became a midpoint distance)
                 a, b = sc._line(node, ent, {})
-                x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+                x, y = a[0] + (b[0] - a[0]) / 3, a[1] + (b[1] - a[1]) / 3
             else:
                 (cx, cy), r = sc._circle(node, ent, {})
                 x, y = cx + r * 0.7071, cy + r * 0.7071
