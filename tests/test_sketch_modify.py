@@ -203,3 +203,34 @@ def test_a_selected_profile_shows_what_it_is_combined_with(app):
         assert scene._items[circ.id].pen().style() == _Qt.DashLine
     finally:
         view.close()
+
+
+def test_a_filleted_rectangle_stays_square_under_a_relation(app):
+    """The candlestick's 5 x 5 R1 profile: once filleted the rectangle
+    was a polygon held by its two lengths only, and a Midpoint relation
+    to a point far away squashed it into a sliver. The sides keep
+    Horizontal / Vertical rows."""
+    from khervecad import sketch_constraints as sc
+    m = DocumentModel()
+    g = m.add_node("union", {})
+    r = m.add_node("rect", dict(x=-2.5, y=-5, width=5, height=5), parent=g)
+    g.params["constraints"] = [
+        dict(kind="length", refs=["0.e0"], value=5.0),
+        dict(kind="length", refs=["0.e1"], value=5.0)]
+    for i in range(4):
+        sm.corner(m, r, i, 1)
+    kinds = {(c["kind"], c["refs"][0]) for c in g.params["constraints"]}
+    assert {("horizontal", "0.e0"), ("vertical", "0.e1"),
+            ("horizontal", "0.e2"), ("vertical", "0.e3")} <= kinds
+    m.add_node("circle", dict(x=0, y=60, radius=0.25, modifier="%"),
+               parent=g)
+    g.params["constraints"].append(dict(kind="fix", refs=["1.c"],
+                                        at=[0.0, 60.0]))
+    sc.add(m, g, "midpoint", ["1.c", "0.e2"])
+    pts = r.params["points"]
+    xs = sorted(round(float(q[0]) + float(r.params.get("x", 0)), 4)
+                for q in pts)
+    ys = sorted(round(float(q[1]) + float(r.params.get("y", 0)), 4)
+                for q in pts)
+    assert xs == pytest.approx([-2.5, -2.5, 2.5, 2.5], abs=1e-3)
+    assert ys == pytest.approx([55, 55, 60, 60], abs=1e-3)

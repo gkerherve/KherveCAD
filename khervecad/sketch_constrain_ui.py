@@ -235,9 +235,12 @@ def _seg_dist(p, a, b):
     return math.hypot(p[0] - a[0] - t * ab[0], p[1] - a[1] - t * ab[1])
 
 
-def pick(scene, scene_pos, want=None, midpoints=False):
+def pick(scene, scene_pos, want=None, midpoints=False, exclude=None):
     """The (node, entity name, kind) nearest *scene_pos* — points before
-    curves — of the kinds *want* allows, or None."""
+    curves — of the kinds *want* allows, or None. *exclude* = (node,
+    name) already picked: two ends a hair apart (an arc drawn on from a
+    line's end) could not be tied, the second click found the first
+    end again (26WC-033 candlestick)."""
     from .polygon_draw import px_to_scene
     from .view2d_edit import in_frame_coords
     tol = px_to_scene(scene, PICK_PX)
@@ -250,6 +253,9 @@ def pick(scene, scene_pos, want=None, midpoints=False):
         node = item.node
         for name, kind in _entities(node):
             if kind not in allowed:
+                continue
+            if exclude is not None and node is exclude[0] and \
+                    name == exclude[1]:
                 continue
             try:
                 if kind == "point":
@@ -566,7 +572,8 @@ def press(scene, event):
     picks = _state(scene)
     wants = sc.KINDS[kind][1]
     want = _wants(kind, picks)
-    hit = pick(scene, event.scenePos(), want)
+    hit = pick(scene, event.scenePos(), want,
+               exclude=picks[0][:2] if picks else None)
     if hit is None:
         from . import face_outline         # a relation to the face's edge
         try:
@@ -1463,10 +1470,7 @@ def _make_dimension(scene, made, rim_clicks=None):
     """Ask the value of (kind, chosen, extra) and add it."""
     from . import dim_more
     kind, chosen, extra = made
-    if kind in ("distance", "point_line") and rim_clicks:
-        rim = dim_more.rim_for(chosen, rim_clicks)
-        if rim:
-            extra = dict(extra, rim=rim)
+    extra = dim_more.with_rim(kind, chosen, extra, rim_clicks)
     container = chosen[0][0].parent
     refs = [sc.ref_of(container, n, name) for n, name, _k in chosen]
     text = _ask_value(scene, kind, sc.measure(container, kind, refs, extra))
@@ -1512,7 +1516,16 @@ DELETE = PREFIX + "delete"
 
 
 def mark_at(view, view_pos):
-    """(container, row index) of the mark under a VIEW pixel, or None."""
+    """(container, row index) of the mark under a VIEW pixel, or None.
+    A LINEAR dimension's number is drawn where it was placed, not at its
+    mark's spot (the middle of its points): its drawn chip (`_dim_hits`)
+    is looked at first — the candlestick's "97" beside the part could
+    not be deleted by a click on it."""
+    for rect, ctx in getattr(view, "_dim_hits", []) or []:
+        if (isinstance(ctx, tuple) and len(ctx) == 3
+                and ctx[1] == "constraint"
+                and rect.adjusted(-2, -2, 2, 2).contains(view_pos)):
+            return ctx[0], ctx[2]
     found = glyphs(view)
     if not found:
         return None
@@ -1526,12 +1539,24 @@ def mark_at(view, view_pos):
     return best[1:] if best else None
 
 
+def _event_view(scene, event):
+    """The view an event came from: the scene also has the corner
+    thumbnail twin, and views()[0] could be it — Delete looked for the
+    clicked number in the twin, which draws none."""
+    from PyQt5.QtWidgets import QGraphicsView
+    w = event.widget() if hasattr(event, "widget") else None
+    view = w.parentWidget() if w is not None else None
+    if isinstance(view, QGraphicsView) and view.scene() is scene:
+        return view
+    return scene.views()[0]
+
+
 def delete_press(scene, event):
     from PyQt5.QtCore import Qt
     event.accept()
     if event.button() != Qt.LeftButton or not scene.views():
         return
-    view = scene.views()[0]
+    view = _event_view(scene, event)
     hit = mark_at(view, view.mapFromScene(event.scenePos()))
     if hit is None:
         scene.status.emit("Delete constraint: click a constraint's mark "
@@ -1548,7 +1573,7 @@ def delete_press(scene, event):
 def delete_move(scene, event):
     if not scene.views():
         return
-    view = scene.views()[0]
+    view = _event_view(scene, event)
     hit = mark_at(view, view.mapFromScene(event.scenePos()))
     hot = (hit[0].id, hit[1]) if hit else None
     if hot != getattr(scene, "_con_hot", None):

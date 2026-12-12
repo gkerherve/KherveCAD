@@ -1109,10 +1109,7 @@ class Constrain3D:
         from . import dim_more, sketch_constrain_ui as ui
         kind, chosen, extra = made
         clicks, self._rim_clicks = getattr(self, "_rim_clicks", {}), {}
-        if kind in ("distance", "point_line") and clicks:
-            rim = dim_more.rim_for(chosen, clicks)
-            if rim:
-                extra = dict(extra, rim=rim)
+        extra = dim_more.with_rim(kind, chosen, extra, clicks)
         container = chosen[0][0].parent
         refs = [sc.ref_of(container, n, name) for n, name, _k in chosen]
         text = ui._ask_value(self.window.view2d.scene(), kind,

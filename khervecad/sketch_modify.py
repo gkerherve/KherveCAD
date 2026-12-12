@@ -245,12 +245,31 @@ def corner(model, node, index, size, round_=True):
         node.params.update(x=0.0, y=0.0, points=rel)
         if node.name.startswith("Rectangle"):
             node.name = "Polygon" + node.name[len("Rectangle"):]
+        _keep_square(node)
     rows = [list(r) for r in node.params.get("corners") or []
             if int(r[0]) != index]
     rows.append([index, round(float(size), 4), 0 if round_ else 1])
     node.params["corners"] = sorted(rows)
     model.structure_changed.emit()
     return node
+
+
+def _keep_square(node):
+    """A rectangle's right angles live in its params (x, y, width,
+    height); as a polygon they must be relations, or one Midpoint to a
+    far point squashed the candlestick's 5 x 5 profile into a sliver
+    (2026-12-12): Horizontal sides 0 and 2, Vertical sides 1 and 3."""
+    parent = node.parent
+    if parent is None:
+        return
+    i = parent.children.index(node)
+    rows = parent.params.setdefault("constraints", [])
+    have = {(r.get("kind"), tuple(r.get("refs") or ())) for r in rows}
+    for kind, side in (("horizontal", 0), ("vertical", 1),
+                       ("horizontal", 2), ("vertical", 3)):
+        ref = ("%d.e%d" % (i, side),)
+        if (kind, ref) not in have:
+            rows.append(dict(kind=kind, refs=list(ref)))
 
 
 def expand(points, corners):

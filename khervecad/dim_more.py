@@ -171,6 +171,22 @@ def rim_for(chosen, clicks):
     return out
 
 
+#: the dimensions a Shift+click on a circle / arc turns to its near or far
+#: side — a horizontal or vertical one too (the candlestick's rim: "97"
+#: from the origin to the top of an R1 arc, "80" out to its far side
+#: went to the arc's CENTRE, the rim was dropped)
+RIM_KINDS = ("distance", "point_line", "hdistance", "vdistance")
+
+
+def with_rim(kind, chosen, extra, clicks):
+    """*extra* with the Shift+clicked circles' near / far sides."""
+    if kind in RIM_KINDS and clicks:
+        rim = rim_for(chosen, clicks)
+        if rim:
+            return dict(extra, rim=rim)
+    return extra
+
+
 def add(model, container, kind, refs, value, extra=None):
     """Add the dimension; one the sketch cannot take as DRIVING (it is
     already fully defined) is added DRIVEN instead, as SolidWorks offers.

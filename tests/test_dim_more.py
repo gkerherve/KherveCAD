@@ -328,3 +328,36 @@ def test_a_line_then_an_arc_is_a_distance_from_its_centre():
                       bulge=0.766)))
     made = ui._smart((flat, "l", "line"), (arc, "o", "circle"))
     assert made == ("point_line", [(arc, "c", "point"), (flat, "l", "line")])
+
+
+def test_a_horizontal_or_vertical_distance_keeps_the_far_side():
+    """26WC-033 candlestick: Shift+click an R1 arc, then the origin, placed
+    beside them — "97" to the arc's TOP and "80" to its far side. The
+    rim was kept only for a straight distance and these went to the
+    arc's centre (the rim 1 mm too high, the plate Ø162)."""
+    m, g, (origin, arc) = _sketch(
+        ("circle", dict(x=0, y=0, radius=0.25)),
+        ("line", dict(x1=80.237, y1=96.028, x2=79.763, y2=97.972,
+                      width=0.2, bulge=1.0)))
+    cx, cy, r = sc._arc_of(arc, {})
+    chosen = [(arc, "c", "point"), (origin, "c", "point")]
+    for kind in ("hdistance", "vdistance"):
+        extra = dim_more.with_rim(kind, chosen, {},
+                                  {id(arc): (cx + 0.7, cy + 0.7)})
+        assert extra == {"rim": {"0": "max"}}, kind
+    assert sc.measure(g, "vdistance", ["1.c", "0.c"],
+                      {"rim": {"0": "max"}}) == pytest.approx(cy + r)
+
+
+def test_delete_finds_a_linear_dimension_by_its_drawn_number():
+    """The Delete constraint tool picks a linear dimension where its
+    number is DRAWN (the candlestick's "97", placed beside the part),
+    not only at the middle of its two points."""
+    from PyQt5.QtCore import QPointF, QRectF
+    from khervecad import sketch_constrain_ui as ui
+    _m, g, _n = _sketch(("circle", dict(x=0, y=0, radius=0.25)))
+
+    class View:
+        _dim_hits = [(QRectF(300, 200, 30, 16), (g, "constraint", 4))]
+
+    assert ui.mark_at(View(), QPointF(310, 208)) == (g, 4)

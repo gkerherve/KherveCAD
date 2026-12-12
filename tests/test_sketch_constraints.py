@@ -1093,3 +1093,70 @@ def test_a_solved_sketch_does_not_wander_on_other_edits(app):
     a.params["y2"] += 1.0                   # a real change is still solved
     sc.refresh(m, {a.id})
     assert abs(a.params["y1"] - a.params["y2"]) < 1e-4
+
+
+def test_delete_tool_removes_a_linear_dimension_by_its_number(view):
+    """26WC-033: the candlestick's "97" was placed beside the part; a
+    click on that number with Delete constraint did nothing — the tool
+    only looked at the mark's spot between the two points."""
+    m = view.scene().model
+    a, b = _lines(m)
+    sc.add(m, m.root, "vdistance", [_ref(m, a, "p1"), _ref(m, b, "p2")],
+           30.0, extra={"offset": 120.0})
+    view.viewport().repaint()
+    QApplication.processEvents()
+    hits = [r for r, ctx in view._dim_hits if ctx[1] == "constraint"]
+    assert hits, "the dimension's number was not drawn"
+    view.set_tool(ui.DELETE)
+    QTest.mouseClick(view.viewport(), Qt.LeftButton, Qt.NoModifier,
+                     hits[0].center().toPoint())
+    assert sc.rows(m.root) == []
+
+
+def test_delete_works_in_the_clicked_view_when_a_twin_comes_first(app):
+    """The main window's sketch scene also feeds the corner thumbnail
+    twin; when that twin was scene.views()[0], Delete constraint looked
+    for the clicked number there and found nothing."""
+    from khervecad.view2d import SketchScene, SketchView
+    scene = SketchScene(DocumentModel())
+    scene.snap_enabled = False
+    twin = SketchView(scene)
+    twin.no_dims = True
+    twin.resize(120, 100)
+    v = SketchView(scene)
+    v.resize(600, 500)
+    v.show()
+    v.centerOn(20, 15)
+    try:
+        assert scene.views()[0] is twin
+        m = scene.model
+        a, b = _lines(m)
+        sc.add(m, m.root, "vdistance",
+               [_ref(m, a, "p1"), _ref(m, b, "p2")], 30.0,
+               extra={"offset": 120.0})
+        v.viewport().repaint()
+        QApplication.processEvents()
+        hits = [r for r, ctx in v._dim_hits if ctx[1] == "constraint"]
+        v.set_tool(ui.DELETE)
+        QTest.mouseClick(v.viewport(), Qt.LeftButton, Qt.NoModifier,
+                         hits[0].center().toPoint())
+        assert sc.rows(m.root) == []
+    finally:
+        v.close()
+        twin.close()
+
+
+def test_coincident_ties_two_ends_a_hair_apart(view):
+    """26WC-033: a 3-point arc drawn on from a line's end stops 0.05 mm
+    short of it; the Coincident tool's second click found the FIRST end
+    again ("That is the first pick") and the two could never be tied."""
+    m = view.scene().model
+    a = m.add_node("line", dict(x1=0, y1=0, x2=20, y2=0))
+    b = m.add_node("line", dict(x1=20.05, y1=0.03, x2=30, y2=15))
+    view.set_tool(ui.tool_of("coincident"))
+    _click(view, 20.02, 0.01)
+    _click(view, 20.02, 0.01)
+    rows = sc.rows(m.root)
+    assert [r["kind"] for r in rows] == ["coincident"], rows
+    assert sorted(rows[0]["refs"]) == sorted(
+        [_ref(m, a, "p2"), _ref(m, b, "p1")])
