@@ -1616,6 +1616,12 @@ def extrude_selection(window, nodes, cut=False):
         # closes nothing (often just the line drawn last, still
         # selected): ask for the regions the usual way
         return False
+    if _dividing_line(shapes, face_list, keep):
+        # lines inside an outline split it into areas side by side (the
+        # stool's seat-and-front strip and the end wall's panel): which
+        # to extrude is the user's choice, as SolidWorks' Selected
+        # Contours — the whole outline was taken at once
+        return False
     ext = extrude(window.model, container, face_list, keep, hide=shapes)
     if ext is None:
         return False
@@ -1632,6 +1638,36 @@ def extrude_selection(window, nodes, cut=False):
         # cut — no piece left standing where a part's outline split it
         _make_cut(window, ext)
     return True
+
+
+def _dividing_line(shapes, face_list, keep):
+    """True when a selected straight line has kept area on BOTH sides
+    at its middle: it divides the outline (the stool's inner lines)
+    rather than bounding it (the lever's sides, which have air beyond)."""
+    if len(keep) < 2:
+        return False
+    loops = [face_list[i][1] for i in keep]
+
+    def solid(pt):
+        return any(sum(_inside(pt, lp) for lp in ls) % 2 for ls in loops)
+    from . import sketch_arc
+    for s in shapes:
+        if s.type != "line" or sketch_arc.is_arc(s):
+            continue
+        p = s.params
+        try:
+            ax, ay = float(p["x1"]), float(p["y1"])
+            bx, by = float(p["x2"]), float(p["y2"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        L = math.hypot(bx - ax, by - ay)
+        if L < 1e-6:
+            continue
+        mx, my = (ax + bx) / 2.0, (ay + by) / 2.0
+        nx, ny = -(by - ay) / L * 0.05, (bx - ax) / L * 0.05
+        if solid((mx + nx, my + ny)) and solid((mx - nx, my - ny)):
+            return True
+    return False
 
 
 def _make_cut(window, ext):
