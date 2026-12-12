@@ -558,7 +558,7 @@ CUT_LEAD = 0.01
 def cut_lead(node):
     """How far an uncentred extrude that CUTS starts behind its sketch
     plane: it is in a difference, past the first child. Else 0."""
-    if node.params.get("center"):
+    if node.params.get("center") or node.params.get("no_lead"):
         return 0.0
     child, parent = node, node.parent
     while parent is not None:

@@ -1301,7 +1301,11 @@ def _b_linear_extrude(parser, positional, named):
         twist=_num(named.get("twist", 0.0)),
         scale=_num(named.get("scale", 1.0), 1.0),
         center=flag(parser, named.get("center", False)),
-        segments=int(_num(named.get("slices", 0), 0) or 0)))
+        segments=int(_num(named.get("slices", 0), 0) or 0),
+        # written code: the extrude starts where the program says, no
+        # cut lead below it (a pocket floor sketched at z = 1.6 went
+        # 0.01 mm deeper — 0.35 % of a small box's volume)
+        no_lead=True))
 
 
 def _b_rotate_extrude(parser, positional, named):
