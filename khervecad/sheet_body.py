@@ -57,7 +57,7 @@ _DEFAULTS = dict(
     thickness=2.0, radius=2.0, k_factor=0.44, hem_gap=1.0, rule="",
     flanges=[], hems=[], folds=[], jogs=[], holes=[], slots=[],
     perforate=[], pholes=[], corners=[], tabs=[], tabjogs=[], gussets=[],
-    flat=False)
+    profiles=[], flat=False)
 
 
 # ======================================================== small vectors
@@ -254,6 +254,13 @@ def _setback(angle, r, t):
     return (r + t) * math.tan(math.radians(a) / 2)
 
 
+def _contour_setback(angle, r, t):
+    """Set-back of a contour bend along the contour's own (n = 0) face."""
+    if angle >= 0:
+        return _setback(angle, r, t)
+    return r * math.tan(math.radians(min(abs(angle), 179.0)) / 2)
+
+
 def _allowance(angle, r, t, k):
     return math.radians(abs(angle)) * (r + k * t)
 
@@ -315,11 +322,17 @@ def build(params, env=None):
         base_poly = outline
         base_tags = list(range(len(outline)))
         frame = Frame((0.0, 0.0, 0.0), (1, 0, 0), (0, 1, 0), (0, 0, 1))
-    for row in rows("flanges", 4):
-        row = row + [0.0] * (8 - len(row))
+    shapes = {}
+    for prow in rows("profiles", 7):
+        pts = [(prow[i], prow[i + 1]) for i in range(1, len(prow) - 1, 2)]
+        if len(pts) >= 3:
+            shapes[int(prow[0])] = pts
+    for j, row in enumerate(rows("flanges", 4)):
+        row = row + [0.0] * (9 - len(row))
         specs.append([int(row[0]), int(row[1]), row[2], row[3],
                       row[4] if row[4] > 0 else r0, row[5], row[6],
-                      "flange", True, int(row[7])])
+                      "flange", True, int(row[7]), shapes.get(j),
+                      int(row[8])])
     for row in rows("hems", 3):
         flip = len(row) > 3 and row[3] >= 0.5
         specs.append([int(row[0]), int(row[1]), row[2],
@@ -374,16 +387,20 @@ def build(params, env=None):
     trims = {}
     for spec in specs:
         parent, edge, _h, ang, r = spec[:5]
-        if spec[7] == "contour" or _partial(spec):
+        if spec[7] == "contour" or _partial(spec) or _outside(spec):
             continue
         trims.setdefault(parent, {})
         s = _setback(ang, r, t)
         trims[parent][edge] = max(trims[parent].get(edge, 0.0), s)
     # contour bends: the segment lengths are virtual sharps too
+    # the contour is the sheet's n = 0 face (the line drawn): a bend
+    # turning toward +n has that face outside, one turning toward -n has
+    # it INSIDE, set back by r tan(a / 2) only (an S-shaped strip, the EL
+    # bracket 24-WC-46, came out 11 mm short)
     csb = {}
     for i, spec in enumerate(specs):
         if spec[7] == "contour":
-            s = _setback(spec[3], spec[4], t)
+            s = _contour_setback(spec[3], spec[4], t)
             csb[i] = s
 
     def trim(index):
@@ -422,19 +439,25 @@ def build(params, env=None):
         a, b, ln = found
         s_own = _setback(ang, r, t)
         if kind == "contour":
+            s_own = csb.get(i, s_own)
             leg = height - s_own - csb.get(i + 1, 0.0)
         elif kind == "hem":
             leg = height - r - t
         else:
             leg = height - (s_own if abs(ang) < HEM_ANGLE else r + t)
         lo, hi = ia, ln - ib
+        profile = spec[10] if len(spec) > 10 else None
+        if profile is not None:
+            leg = 1.0                        # its outline says how far
         if leg <= 1e-6 or hi - lo <= 1e-6:
             body.errors.append(f"{kind} {i + 1}: too short for its bend "
                                f"(radius {r:g}, thickness {t:g})")
             if numbered:
                 body.panels.append(None)
             continue
-        if _partial(spec) and kind == "flange":
+        if _outside(spec):
+            pass                  # Bend Outside: the bend starts on the edge
+        elif _partial(spec) and kind == "flange":
             # a flange on part of an edge (an ear) bends where the sheet
             # ends under it: a notch the width of the flange, as deep as
             # the bend's set-back, is taken out of the parent; the rest of
@@ -454,7 +477,14 @@ def build(params, env=None):
         flat_o = (fa[0] + fw[0] * ba, fa[1] + fw[1] * ba)
         poly = [(-hi, 0.0), (-lo, 0.0), (-lo, leg), (-hi, leg)]
         tags = [0, 1, 2, 3]
-        if shape == 1:                     # an ear: a round far end
+        if profile is not None:
+            poly, tags = profile_outline(profile)
+            if poly is None:
+                body.errors.append(f"{kind} {i + 1}: its profile has "
+                                   "nothing past the bend")
+                body.panels.append(None)
+                continue
+        elif shape == 1:                   # an ear: a round far end
             poly, tags = _ear_outline(lo, hi, leg)
             if poly is None:
                 body.errors.append(f"{kind} {i + 1}: the ear is too short "
@@ -544,6 +574,32 @@ def _add_gussets(body, rows):
             body.errors.append(f"gusset {j + 1}: no rib fits there")
             continue
         body.solids.append(tris)
+
+
+def profile_outline(points):
+    """A flange's own outline (SolidWorks' Edit Flange Profile): points
+    (x along the edge from its start, y away from where the bend ENDS)
+    -> the panel's CCW polygon and tags, cut at y = 0 (what lies nearer
+    is the bend). Edge k of the profile (point k to k + 1) is the
+    panel's edge k + 1; the cut, where the bend joins, is edge 0. None
+    when nothing is left."""
+    pts = [(-float(x), float(y)) for x, y in points]
+    tags = [k + 1 for k in range(len(pts))]
+    if _area2(pts) < 0:
+        n = len(pts)
+        pts = pts[::-1]
+        tags = [(n - 2 - j) % n + 1 for j in range(n)]
+    poly, tags = clip(pts, tags, (0.0, 0.0), (0.0, 1.0), 0)
+    if len(poly) < 3 or abs(_area2(poly)) < 1e-9:
+        return None, None
+    return poly, tags
+
+
+def _outside(spec):
+    """A flange placed Bend Outside (SolidWorks' flange position): the
+    parent keeps its edge and the bend starts there, the flange's inside
+    face r out from it — not flush with the edge (Material Inside)."""
+    return spec[7] == "flange" and len(spec) > 11 and spec[11] == 1
 
 
 def _partial(spec):
@@ -1336,10 +1392,15 @@ KIT = bakedkit.make(
      ("hem_gap", "Hem gap", "float", 0.0, 100.0),
      ("rule", "Sheet metal rule", "str", None, None),
      ("flanges", "Flanges (panel, edge, height, angle, radius 0 = "
-      "rule, inset start, inset end, shape 0 plain / 1 round-ended ear)",
+      "rule, inset start, inset end, shape 0 plain / 1 round-ended ear, "
+      "position 0 material inside / 1 bend outside)",
       "rows",
       ["Panel", "Edge", "Height", "Angle", "Radius", "Inset A",
-       "Inset B", "Ear"], None),
+       "Inset B", "Ear", "Outside"], None),
+     ("profiles", "Flange profiles (flange number - 1, then x, y pairs: "
+      "x along the edge from its start, y away from where the bend ends; "
+      "the profile's edge k is the flange's edge k + 1, the bend edge 0)",
+      "rows", None, None),
      ("hems", "Hems (panel, edge, length, flip 0/1)", "rows",
       ["Panel", "Edge", "Length", "Flip"], None),
      ("folds", "Folds (x1, y1, x2, y2, angle, radius)", "rows",
