@@ -655,6 +655,9 @@ class View3D(QWidget):
     #: the platform's floor under the shadow (off in SolidWorks' look:
     #: the shadow lies on the plain background)
     floor_shown = True
+    #: SolidWorks' look: the origin is hidden in 3D until the tree's
+    #: Origin row shows it (2026-12-13, the user)
+    origin_shown = False
     _transparent = False
 
     def set_view(self, name: str, animate: bool = True):
@@ -1841,11 +1844,12 @@ class View3D(QWidget):
         if self._clean:                  # an exported picture: model only
             painter.end()
             return
-        if self.cad_furniture and self.axes:
-            if self.corner_triad:
-                self._draw_corner_triad(painter, right, up, forward)
-            else:
+        if self.cad_furniture and self.corner_triad:
+            self._draw_corner_triad(painter, right, up, forward)
+            if self.origin_shown:
                 self._draw_axes(painter, t, eye, right, up, forward)
+        elif self.cad_furniture and self.axes:
+            self._draw_axes(painter, t, eye, right, up, forward)
         pair = BACKGROUNDS.get(self.background)
         if pair is None:
             painter.setPen(QColor(t["text"]))
@@ -2024,9 +2028,12 @@ class View3D(QWidget):
                 r = 2.6 if marker["kind"] == "face" else 1.8
                 painter.drawEllipse(QPointF(head[0], head[1]), r, r)
 
-        # 2. the origin: a small RGB triad + yellow hub
+        # 2. the origin: a small RGB triad + yellow hub (hidden in
+        # SolidWorks' look until the Origin row shows it)
         for marker in self.anchor_markers:
             if marker.get("kind") != "origin":
+                continue
+            if self.corner_triad and not self.origin_shown:
                 continue
             pos = marker["pos"]
             head = project(pos)

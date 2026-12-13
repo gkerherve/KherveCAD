@@ -194,7 +194,10 @@ def _fill(win, menu, three_d=False):
         if looks:
             row = _section(grid, row, "View settings", holder)
             row = toggles(row, looks)
-        bgs = getattr(win, "_bg_actions", None) or {}
+        # the backgrounds moved to the Task Pane's Appearances, Scenes
+        # (side_panel, 2026-12-13, the user — as SolidWorks has them)
+        bgs = {} if getattr(win, "_task_pane", None) is not None else \
+            (getattr(win, "_bg_actions", None) or {})
         if bgs:
             row = _section(grid, row, "Background", holder)
             items = [("bg_" + name, act, None, name)

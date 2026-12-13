@@ -204,7 +204,7 @@ def fixed_menu(tree, item, pos):
             return True
         act = menu.addAction(language.tr("Show origin axes in 3D"))
         act.setCheckable(True)
-        act.setChecked(bool(view.axes))
+        act.setChecked(bool(_origin_on(view)))
         act.toggled.connect(lambda on: _axes(tree, on))
     else:
         return True
@@ -268,8 +268,16 @@ def sketch_on(tree, plane):
 def _axes(tree, on):
     view = getattr(tree.window(), "view3d", None)
     if view is not None:
-        view.set_axes(on)
+        if getattr(view, "corner_triad", False):
+            view.origin_shown = bool(on)     # SolidWorks: the origin
+        else:
+            view.set_axes(on)
         view.update()
+
+
+def _origin_on(view):
+    return view.origin_shown if getattr(view, "corner_triad", False) \
+        else view.axes
 
 
 def clicked(tree, item):
@@ -290,10 +298,10 @@ def clicked(tree, item):
     if role == "origin":
         view = getattr(win, "view3d", None)
         if view is not None:
-            _axes(tree, not view.axes)
+            _axes(tree, not _origin_on(view))
             if hasattr(win, "statusBar"):
                 win.statusBar().showMessage(language.tr(
-                    "Origin axes shown in 3D" if view.axes else
+                    "Origin axes shown in 3D" if _origin_on(view) else
                     "Origin axes hidden"), 3000)
     elif role == "material":
         fixed_menu(tree, item, tree.visualItemRect(item).bottomLeft())

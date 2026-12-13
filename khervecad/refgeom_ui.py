@@ -39,8 +39,18 @@ SMOOTH_TURN = 25.0                 # degrees: a round face's facets
 def show_planes(window):
     """The main planes are drawn: switched on (View / the 3D bar), or for
     a moment while Sketch in 3D waits for a plane to be picked."""
-    return bool(getattr(window.view3d, "show_planes", False)) or \
-        bool(getattr(window, "_ref_force_planes", False))
+    if getattr(window, "_ref_force_planes", False):
+        return True
+    # SolidWorks: no main plane drawn while a sketch is open (2026-12-13,
+    # the user) — the sketch alone; they come back when it is left
+    try:
+        from . import sketch_mode
+        if getattr(window, "_face_sketch", None) is not None or \
+                sketch_mode.sketching(window):
+            return False
+    except Exception:
+        pass
+    return bool(getattr(window.view3d, "show_planes", False))
 
 
 def scope(window):

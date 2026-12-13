@@ -112,9 +112,9 @@ def test_origin_and_plane_rows_act_in_the_window():
         origin = tree.topLevelItem(8)
         assert origin.text(0) == "Origin"
         view = w.view3d
-        before = view.axes
+        before = tree_history._origin_on(view)
         tree_history.clicked(tree, origin)
-        assert view.axes != before                   # axes toggled
+        assert tree_history._origin_on(view) != before   # origin toggled
         tree_history.double_clicked(tree, tree.topLevelItem(5))
         assert w.scene.plane == "Front (XZ)"
         assert (view.yaw, view.pitch) == pytest.approx((-90.0, 0.0))

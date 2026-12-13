@@ -88,21 +88,23 @@ def _task_pane(win):
     win.addToolBar(Qt.RightToolBarArea, bar)
 
     def files():
+        scenes.hide()
         dock.setVisible(not dock.isVisible())
 
     def library():
         win.open_library()
 
+    scenes = QDockWidget(language.tr("Appearances, Scenes"), win)
+    scenes.setObjectName("task_pane_scenes")
+    scenes.setAllowedAreas(Qt.RightDockWidgetArea)
+    scenes.setFeatures(QDockWidget.DockWidgetClosable)
+    scenes.setWidget(_scenes_page(win))
+    win.addDockWidget(Qt.RightDockWidgetArea, scenes)
+    scenes.hide()
+
     def looks():
-        """The selection's colour and material (the tree's Color…)."""
-        tree = win.builder.active_tree()
-        nodes = tree.selected_nodes()
-        if not nodes:
-            win.statusBar().showMessage(language.tr(
-                "Appearances: select a part first, then click here."),
-                6000)
-            return
-        tree._pick_color(nodes)
+        dock.hide()
+        scenes.setVisible(not scenes.isVisible())
 
     for glyph, text, slot in (
             ("mdi.folder-open-outline", "File Explorer", files),
@@ -114,3 +116,51 @@ def _task_pane(win):
         act.triggered.connect(lambda _=False, f=slot: f())
     win._task_pane = bar
     win._task_dock = dock
+    win._scenes_dock = scenes
+
+
+def _scenes_page(win):
+    """SolidWorks' Appearances, Scenes and Decals, simplified: the
+    selection's colour and material, then the backgrounds (the View
+    menu's own actions, so they stay in step)."""
+    from PyQt5.QtWidgets import (QLabel, QPushButton, QToolButton,
+                                 QVBoxLayout)
+    page = QWidget()
+    lay = QVBoxLayout(page)
+    lay.setContentsMargins(8, 8, 8, 8)
+    head = QLabel("<b>%s</b>" % language.tr("Appearances"))
+    lay.addWidget(head)
+    colour = QPushButton(language.tr("Colour and material of the "
+                                     "selection…"))
+
+    def pick():
+        tree = win.builder.active_tree()
+        nodes = tree.selected_nodes()
+        if not nodes:
+            win.statusBar().showMessage(language.tr(
+                "Appearances: select a part first."), 6000)
+            return
+        tree._pick_color(nodes)
+    colour.clicked.connect(pick)
+    lay.addWidget(colour)
+    lay.addSpacing(10)
+    lay.addWidget(QLabel("<b>%s</b>" % language.tr("Scenes")))
+    sw = QPushButton(language.tr("SolidWorks (plain gradient)"))
+
+    def plain():
+        from PyQt5.QtCore import QSettings
+        QSettings("Kherve", "KherveCAD").remove(
+            "render_bg_style/SolidWorks")
+        win.view3d.background = "SolidWorks"
+        win.view3d.update()
+    sw.clicked.connect(plain)
+    lay.addWidget(sw)
+    for name, act in (getattr(win, "_bg_actions", None) or {}).items():
+        b = QToolButton(page)
+        b.setDefaultAction(act)
+        b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        b.setAutoRaise(True)
+        b.setSizePolicy(b.sizePolicy().Expanding, b.sizePolicy().Fixed)
+        lay.addWidget(b)
+    lay.addStretch()
+    return page
