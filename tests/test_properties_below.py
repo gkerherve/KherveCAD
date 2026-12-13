@@ -18,5 +18,6 @@ def test_properties_below_and_back():
     btn.click()
     QApplication.processEvents()
     assert b.indexOf(win.properties) == 2
+    assert b.tabText(2) == "" and not b.tabIcon(2).isNull()   # an icon
     win._dirty = False
     win.close()

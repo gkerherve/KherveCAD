@@ -525,8 +525,15 @@ def follow(window, group):
         flat = dot > 1 - 1e-6 and off < 0.5
         key = (0 if flat else 1, d)
         if best is None or key < best[0]:
-            best = (key, nt, t)
+            best = (key, nt, t, off)
     if best is None:
+        return False
+    # no flat face in the plane, but the sketch still TOUCHES the part
+    # where it was drawn: it stands on a curved surface (the top of a
+    # round boss) and a facet beside the seed is no reason to turn it
+    # (2026-12-13, the user: a fork's slot sketch tilted 3.75 degrees
+    # when its features were moved into an Object)
+    if best[0][0] == 1 and best[3] < 0.1:
         return False
     n1 = best[1]
     centre = anchors.face_centre(tris, seed, n1)

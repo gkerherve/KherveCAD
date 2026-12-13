@@ -119,7 +119,15 @@ def set_below(win, on, remember=False):
         split.setSizes([480, 400])
     else:
         props.setParent(None)
-        b.insertTab(min(2, b.count()), props, language.tr("Properties"))
+        i = b.insertTab(min(2, b.count()), props, language.tr("Properties"))
+        b.setTabToolTip(i, language.tr(
+            "The selected item's sizes and settings "
+            "(SolidWorks' PropertyManager)"))
+        if win.__dict__.get("_tab_texts") is not None:   # icon tabs
+            from . import interface_windows
+            b.setTabIcon(i, interface_windows._tab_icon(
+                i, "SolidWorks", "#2f5f99", "tab_properties"))
+            b.setTabText(i, "")
     win._props_below = on
     btn = getattr(win, "_props_below_btn", None)
     if btn is not None and btn.isChecked() != on:
