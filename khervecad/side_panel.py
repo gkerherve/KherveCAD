@@ -98,6 +98,11 @@ def _below_button(win):
     if old is not None:
         lay.addWidget(old)
     b.setCornerWidget(box, Qt.TopRightCorner)
+    if old is not None:
+        # Qt hides the corner widget it replaces: the ⋯ button that shows
+        # the Code and Variables tabs vanished with it (2026-12-13)
+        old.show()
+    box.adjustSize()
     box.show()
     win._props_below_btn = btn
 
