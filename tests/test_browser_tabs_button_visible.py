@@ -15,3 +15,15 @@ def test_tabs_button_is_visible():
             if "Show or hide tabs" in t.toolTip()]
     assert tips and tips[0].isVisible()
     w._dirty = False; w.close()
+
+
+def test_code_tab_keeps_its_icon_after_detach_and_attach():
+    app = QApplication.instance() or QApplication([])
+    from khervecad.mainwindow import MainWindow
+    from khervecad import browser_tabs
+    w = MainWindow(); w.show(); app.processEvents()
+    b = w.builder
+    browser_tabs.detach(b); app.processEvents()
+    browser_tabs.attach(b); app.processEvents()
+    assert not b.tabIcon(b.indexOf(b._code_page)).isNull()
+    w._dirty = False; w.close()

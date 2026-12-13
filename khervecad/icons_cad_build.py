@@ -255,20 +255,16 @@ def _tab_variables(d):
 
 @draws("tab_code")
 def _tab_code(d):
-    """Code: a .scad page with braces and coloured lines."""
-    page = QPainterPath(QPointF(0.20, 0.08))
-    page.lineTo(0.64, 0.08)
-    page.lineTo(0.82, 0.26)
-    page.lineTo(0.82, 0.92)
-    page.lineTo(0.20, 0.92)
-    page.closeSubpath()
+    """Code: </> on a page — reads as code at 18 px (the page with
+    lines alone read as a document, 2026-12-13, the user)."""
+    page = QPainterPath()
+    page.addRoundedRect(QRectF(0.08, 0.14, 0.84, 0.72), 0.08, 0.08)
     d.path(page, d.pal.paper, width=0.04)
-    d.poly([QPointF(0.64, 0.08), QPointF(0.64, 0.26),
-            QPointF(0.82, 0.26)], shade(d.pal.body, 0.9), width=0.03)
-    for y, w, c in ((0.38, 0.38, d.pal.select), (0.52, 0.28, d.pal.make),
-                    (0.66, 0.42, d.pal.sketch), (0.80, 0.22, d.pal.edge)):
-        d.line(QPointF(0.30 + (0.06 if 0.5 < y < 0.75 else 0), y),
-               QPointF(0.30 + w, y), c, 0.055)
+    for a, b, c in (((0.38, 0.32), (0.22, 0.50), (0.38, 0.68)),
+                    ((0.62, 0.32), (0.78, 0.50), (0.62, 0.68))):
+        d.line(QPointF(*a), QPointF(*b), d.pal.select, 0.08)
+        d.line(QPointF(*b), QPointF(*c), d.pal.select, 0.08)
+    d.line(QPointF(0.55, 0.28), QPointF(0.45, 0.72), d.pal.make, 0.07)
 
 
 @draws("common_segments")

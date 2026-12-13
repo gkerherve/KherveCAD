@@ -170,6 +170,15 @@ def attach(panel):
     page = panel._code_page
     page.setParent(None)
     panel.addTab(page, language.tr("Code"))
+    try:                        # the icon tabs: put its icon back
+        from . import interface_windows, toolbar_style
+        style = toolbar_style.current(panel.window())
+        if style in ("SolidWorks", "Fusion"):
+            panel.setTabIcon(panel.indexOf(page), interface_windows._tab_icon(
+                0, style, "#2f5f99", "tab_code"))
+            panel.setTabText(panel.indexOf(page), "")
+    except Exception:
+        pass
     panel.setTabToolTip(panel.indexOf(page), language.tr(
         "The OpenSCAD program, editable"))
     try:
