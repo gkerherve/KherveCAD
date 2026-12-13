@@ -94,7 +94,7 @@ def test_primitives_and_code_tab_names_every_family(setup):
     _run(ex, [{"do": "tab", "name": "Extras"}])
     rb = win.ribbon
     at = [t[0] for t in rb.order].index("openscad")
-    assert rb.tabs.tabText(at) == "Primitives && code"   # no "_c"
+    assert rb.tabs.tabText(at) == "Extras"   # no "_c"
     names = {h: _flyout(win, h).text().replace("\n", " ").replace("&&", "&")
              for h in ("primitives", "scad_features", "logic", "scad_ops",
                        "shapes2d")}
