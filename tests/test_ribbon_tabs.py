@@ -42,7 +42,7 @@ def _shown(rb):
 def test_the_usual_tabs_show_and_the_rest_are_a_tick_away(win):
     rb = win.ribbon
     assert _shown(rb) == ["features", "sketch", "surface", "sheetmetal",
-                          "inspect", "library", "publish"]
+                          "inspect", "library"]
     menu = ribbon_tabs.menu(rb)
     ticks = {a.text(): a for a in menu.actions() if a.isCheckable()}
     assert not ticks["Sculpt"].isChecked() and ticks["Features"].isChecked()
@@ -55,9 +55,9 @@ def test_the_usual_tabs_show_and_the_rest_are_a_tick_away(win):
 
 def test_unticking_the_open_tab_goes_to_one_that_shows(win):
     rb = win.ribbon
-    rb.show_tab("publish")
-    ribbon_tabs.set_shown(rb, "publish", False)
-    assert "publish" not in _shown(rb)
+    rb.show_tab("library")
+    ribbon_tabs.set_shown(rb, "library", False)
+    assert "library" not in _shown(rb)
     assert rb.order[rb.tabs.currentIndex()][0] in _shown(rb)
 
 
