@@ -32,11 +32,12 @@ from PyQt5.QtWidgets import QMenu, QToolButton
 SETTING = "ribbon/hidden_tabs"
 _SETTINGS = ("Kherve", "KherveCAD")
 #: off until ticked: what SolidWorks has no everyday tab for
-DEFAULT_HIDDEN = ("form", "character", "utilities", "build", "openscad")
+DEFAULT_HIDDEN = ("form", "character", "utilities", "build", "openscad",
+                  "publish")
 #: tabs hidden by default AFTER users had saved a list: added once to a
 #: saved list (marker ``ribbon/hidden_tabs_added``), so they start hidden
 #: there too; an explicit "none" (every tab shown) is left alone
-ADDED_LATER = ("openscad",)
+ADDED_LATER = ("openscad", "publish")
 _ADDED = "ribbon/hidden_tabs_added"
 #: never hidden: a ribbon needs somewhere to stand
 ALWAYS = ("features", "sketch")
