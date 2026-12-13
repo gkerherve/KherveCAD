@@ -82,7 +82,7 @@ def test_every_bar_tool_is_on_the_ribbon(window, app, style):
     extra = ["Select", "Rebuild"] if style == "SolidWorks" else []
     assert quick == ["New", "Open", "Save", "Undo", "Redo"] + extra + \
         ["Send Feedback…", "Buy me a Coffee…", "&Options...", "Vibe Model"]
-    # "Primitives & code" only holds what SolidWorks moves off its
+    # "Extras" only holds what SolidWorks moves off its
     # Features tab (ribbon.SW_MOVED); in Fusion it is empty, so not shown
     expected = len(ribbon.TABS) - (style != "SolidWorks")
     assert window.ribbon.tabs.count() == expected

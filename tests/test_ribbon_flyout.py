@@ -53,7 +53,7 @@ def test_the_tabs_hold_far_fewer_buttons(setup):
     for gone in ("for_loop", "hull", "multmatrix", "rect_center",
                  "con_parallel", "sphere"):
         assert gone not in features + sketch
-    scad = _shown(_run(ex, [{"do": "tab", "name": "Primitives & code"}]))
+    scad = _shown(_run(ex, [{"do": "tab", "name": "Extras"}]))
     # one named flyout a family: Primitives, Mechanical, Loops & logic,
     # Operations, 2D shapes
     for here in ("cube", "hole", "for_loop", "resize", "star"):
@@ -91,7 +91,7 @@ def _flyout(win, head):
 
 def test_primitives_and_code_tab_names_every_family(setup):
     win, ex = setup
-    _run(ex, [{"do": "tab", "name": "Primitives & code"}])
+    _run(ex, [{"do": "tab", "name": "Extras"}])
     rb = win.ribbon
     at = [t[0] for t in rb.order].index("openscad")
     assert rb.tabs.tabText(at) == "Primitives && code"   # no "_c"

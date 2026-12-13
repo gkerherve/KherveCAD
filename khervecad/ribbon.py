@@ -80,10 +80,10 @@ TABS = [
     ("library", "LIBRARY", "Library", list(_LIBRARY_PANELS)),
     # the OpenSCAD-only tools, off SolidWorks' Features and Sketch tabs
     # (2026-12-12, the user: too many icons); filled by SW_MOVED only.
-    # "Primitives & code", hidden until ticked, one named flyout a family
+    # "Extras", hidden until ticked, one named flyout a family
     # (same day, the user: an "OpenSCAD" tab named the engine, not what
     # the buttons do)
-    ("openscad", "PRIMITIVES & CODE", "Primitives & code", []),
+    ("openscad", "EXTRAS", "Extras", []),
 ]
 
 #: SolidWorks' own CommandManager order (2026-10-27, the user): Features
@@ -863,7 +863,7 @@ class Ribbon(QWidget):
         self.stack = QStackedWidget(self)
         self.order = tab_order(self.fusion)
         for key, fusion_title, sw_title, panels in self.order:
-            # "&" is Qt's shortcut mark: "Primitives & code" read
+            # "&" is Qt's shortcut mark: "Extras" read
             # "Primitives _code"
             self.tabs.addTab(language.tr(fusion_title if self.fusion
                                          else sw_title).replace("&", "&&"))

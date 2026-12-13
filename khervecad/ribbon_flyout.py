@@ -13,7 +13,7 @@ one (QSettings ``ribbon/flyout/<head>``).
 
 The OpenSCAD-only tools (primitives, loops, hull, minkowski, multmatrix,
 the OpenSCAD 2D shapes...) leave the SolidWorks Features and Sketch tabs
-for a "Primitives & code" tab of their own, hidden until ticked, one
+for a "Extras" tab of their own, hidden until ticked, one
 named flyout a family; Cube, Sphere, Cylinder... are also one
 "Primitives" flyout on Features (`MOVED_ACTIONS`, ribbon.SW_MOVED).
 Classic and Fusion layouts are unchanged.
