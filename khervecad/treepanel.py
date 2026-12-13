@@ -936,7 +936,32 @@ class ObjectTree(QTreeWidget):
         if menu.actions():
             from . import tree_menu
             tree_menu.compact(menu)
-            menu.exec_(self.viewport().mapToGlobal(pos))
+        self._fold_entries(menu, self.itemAt(pos))
+        menu.exec_(self.viewport().mapToGlobal(pos))
+
+    def _fold_entries(self, menu, item):
+        """Expand / collapse the clicked row's branch, or the whole tree
+        (2026-12-13, the user, as SolidWorks' FeatureManager)."""
+        if menu.actions():
+            menu.addSeparator()
+        if item is not None and item.childCount():
+            menu.addAction(icons.icon("mdi.arrow-expand-vertical"),
+                           language.tr("Expand Branch"),
+                           lambda: self._fold(item, True))
+            menu.addAction(icons.icon("mdi.arrow-collapse-vertical"),
+                           language.tr("Collapse Branch"),
+                           lambda: self._fold(item, False))
+        menu.addAction(icons.icon("mdi.unfold-more-horizontal"),
+                       language.tr("Expand All"), self.expandAll)
+        menu.addAction(icons.icon("mdi.unfold-less-horizontal"),
+                       language.tr("Collapse All"), self.collapseAll)
+
+    def _fold(self, item, on):
+        stack = [item]
+        while stack:
+            it = stack.pop()
+            it.setExpanded(on)
+            stack.extend(it.child(i) for i in range(it.childCount()))
 
     def _insert_object_menu(self, menu):
         """"Insert Part" — place an instance of a defined Object into
