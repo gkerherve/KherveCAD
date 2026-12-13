@@ -765,12 +765,12 @@ def paint(scene, painter):
         # the whole part cut just behind the face, under its contour
         _paint_section(scene, painter, info["cut"], edges=False)
     painter.save()
-    if backdrop:
-        _paint_face(painter, info["segments"])
-    pen = QPen(QColor(40, 120, 225) if backdrop
+    # SolidWorks marks no face behind a sketch: the part alone, its
+    # own thin dark edges (2026-12-13, the user: "exactly like SolidWorks")
+    pen = QPen(QColor(70, 78, 90) if backdrop
                else QColor(110, 120, 135), 0)
     pen.setCosmetic(True)
-    pen.setWidthF(2.0 if backdrop else 1.6)
+    pen.setWidthF(1.0 if backdrop else 1.6)
     painter.setPen(pen)
     for a, b in info["segments"]:
         painter.drawLine(QLineF(QPointF(*a), QPointF(*b)))

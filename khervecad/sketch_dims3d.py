@@ -339,7 +339,7 @@ def _selected_sketches(window, conts):
 
 
 def paint(window, painter, project, skip=(), hits=True, occlude=True,
-          colour="#1565c0"):
+          colour="#1a1a1a"):
     """Draw every shown sketch's dimensions; *project* maps a world
     point to (x, y, depth) in view pixels or None. The 2D view's face
     sketch reuses it (sketch_dims_face): *skip* the sketch being edited,
@@ -366,7 +366,7 @@ def paint(window, painter, project, skip=(), hits=True, occlude=True,
     thin = QPen(ink, 1.0)
     thin.setCosmetic(True)
     font = QFont(painter.font())
-    font.setBold(True)
+    font.setBold(False)
     font.setPointSize(max(8, font.pointSize()))
     painter.save()
     painter.setRenderHint(painter.Antialiasing, True)
@@ -396,12 +396,19 @@ def paint(window, painter, project, skip=(), hits=True, occlude=True,
                       tw + 10, fm.height() + 4)
         if cont is not None and hits:
             window._dims3d_hits.append((QRectF(rect), cont, index, drag))
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(QBrush(QColor(255, 255, 255, 230)))
-        painter.drawRoundedRect(rect, 4, 4)
-        painter.setPen(QPen(ink, 1.0))
+        # SolidWorks: the number alone, no box — a thin pale halo keeps
+        # it readable over a dark part
+        from PyQt5.QtGui import QPainterPath
+        path = QPainterPath()
+        path.addText(rect.center().x() - tw / 2,
+                     rect.center().y() + fm.ascent() / 2 - 1, font, text)
         painter.setBrush(Qt.NoBrush)
-        painter.drawText(rect, int(Qt.AlignCenter), text)
+        painter.setPen(QPen(QColor(255, 255, 255, 170), 2.4))
+        painter.drawPath(path)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QBrush(ink))
+        painter.drawPath(path)
+        painter.setBrush(Qt.NoBrush)
 
     try:
         seen = _occluder(window) if occlude else None
