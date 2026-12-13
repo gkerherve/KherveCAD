@@ -33,7 +33,8 @@ from . import icons, language
 
 #: 3D view backgrounds a style brings (view3d.BACKGROUNDS gains them)
 BACKGROUNDS = {"Fusion": ("#f7f8fa", "#c4ccd4"),
-               "SolidWorks": ("#b8cde8", "#f8fafc")}
+               # white to pale grey (2026-12-13, the user)
+               "SolidWorks": ("#ffffff", "#e9ecf0")}
 DARK_BACKGROUNDS = {"Fusion": ("#4a4f55", "#2c3035"),
                     "SolidWorks": ("#3c4e66", "#20262e")}
 
@@ -310,6 +311,9 @@ def style_views(win, style, dark):
     settings = QSettings("Kherve", "KherveCAD")
     view = win.view3d
     view.interface_style = style
+    # SolidWorks: a small triad in the corner, not axes on the part, and
+    # no "OpenSCAD — n triangles" line (2026-12-13, the user)
+    view.corner_triad = style == "SolidWorks"
     chosen = settings.value("render_bg_style/" + str(style), "")
     if chosen and chosen in view3d.BACKGROUNDS and chosen != style:
         # the user picked a background in this style: keep it

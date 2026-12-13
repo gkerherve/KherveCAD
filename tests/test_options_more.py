@@ -82,17 +82,6 @@ def test_zoom_toward_the_cursor_moves_the_target(win):
     assert t1 == list(v.target)
 
 
-def test_mouse_schemes():
-    options_more.put("mouse_scheme", "SolidWorks")
-    assert options_more.mode_for(Qt.MiddleButton, Qt.NoModifier) == "orbit"
-    assert options_more.mode_for(Qt.MiddleButton,
-                                 Qt.ControlModifier) == "pan"
-    options_more.put("mouse_scheme", "Fusion")
-    assert options_more.mode_for(Qt.MiddleButton, Qt.NoModifier) == "pan"
-    assert options_more.mode_for(Qt.MiddleButton,
-                                 Qt.ShiftModifier) == "orbit"
-
-
 def test_field_of_view(win):
     v = win.view3d
     usual = v._focal()

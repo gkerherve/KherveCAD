@@ -33,15 +33,18 @@ from PyQt5.QtWidgets import QTabBar, QLabel, QSizePolicy, QToolBar, QWidget
 
 from . import language
 
-STYLES = ("KherveCAD", "Fusion", "SolidWorks")
+#: the styles offered: SolidWorks only (2026-12-13, the user: "it is all
+#: about SolidWorks now" — Fusion and the classic toolbars are hidden and
+#: not tested). Their drawing code is still here, unreachable; a saved
+#: "Fusion" or "KherveCAD" opens as SolidWorks.
+STYLES = ("SolidWorks",)
 #: the original KherveCAD toolbars and menus
 CLASSIC = "KherveCAD"
 #: what a new installation starts in (2026-10-19, the user: make the
 #: Fusion look the default)
 DEFAULT = "SolidWorks"
 #: the menu's words for each style
-LABELS = {"KherveCAD": "KherveCAD (classic)", "Fusion": "Fusion",
-          "SolidWorks": "SolidWorks"}
+LABELS = {"KherveCAD": "KherveCAD (classic)", "SolidWorks": "SolidWorks"}
 SETTING = "interface_style"
 _SETTINGS = ("Kherve", "KherveCAD")
 
@@ -453,6 +456,9 @@ def build_menu(win, view_menu):
     """View ▸ Interface Style, ticked on the style in use."""
     from PyQt5.QtWidgets import QAction, QActionGroup
     menu = view_menu.addMenu(language.tr("&Interface Style"))
+    # one style left: the menu stays (its action keeps the paths and
+    # settings working) but is not shown
+    menu.menuAction().setVisible(len(STYLES) > 1)
     group = QActionGroup(win)
     for name in STYLES:
         act = QAction(language.tr(LABELS[name]), win, checkable=True)

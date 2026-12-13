@@ -99,11 +99,10 @@ def pytest_unconfigure(config):
 
 import pytest
 
-# Fusion is the app's default; the tests were written for the classic
-# bars. Asked through the environment, NOT the settings: those are the
-# user's own, and writing "KherveCAD" there switched their app back to
-# the classic look every time the suite ran
-os.environ.setdefault("KHERVECAD_INTERFACE_STYLE", "KherveCAD")  # noqa: E402
+# SolidWorks is the only style (2026-12-13, the user: Fusion and the
+# classic bars are hidden, never tested). Asked through the environment,
+# NOT the settings: those are the user's own
+os.environ.setdefault("KHERVECAD_INTERFACE_STYLE", "SolidWorks")  # noqa: E402
 
 #: persisted view options that change what a fresh View3D paints or how
 #: fit() frames — a platform switched on in the real app made pixel and

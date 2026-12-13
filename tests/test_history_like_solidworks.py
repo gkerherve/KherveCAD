@@ -59,14 +59,20 @@ def test_history_reads_like_the_feature_manager(app, monkeypatch):
     finally:
         tree_history.set_enabled(False)
     rows = _rows(tree.invisibleRootItem())
-    assert rows[1].startswith("Material")             # part name first
-    assert rows[2:6] == ["Front Plane", "Top Plane", "Right Plane",
+    # part name, then SolidWorks' History / Sensors / Annotations
+    assert rows[1:4] == ["History", "Sensors", "Annotations"]
+    assert rows[4].startswith("Material")
+    assert rows[5:9] == ["Front Plane", "Top Plane", "Right Plane",
                          "Origin"]
-    features = rows[6:]
+    features = rows[9:]
     assert features[:-1] == [
         "Boss-Extrude 1", "  Sketch 1",
         "Boss-Extrude 2", "  Sketch 2",
         "Cut-Extrude 1", "  Sketch 3",
         "Chamfer 1"]
-    assert "Rollback" in features[-1]                  # bar at the end
+    # the rollback bar at the end: a blue line, no words, like SolidWorks
+    bar = tree.invisibleRootItem().child(
+        tree.invisibleRootItem().childCount() - 1)
+    assert bar.data(0, tree_history.ROLE_FIXED) == "rollback"
+    assert features[-1] == ""
     assert not any("Body" in r or "Combine" in r for r in rows)

@@ -37,6 +37,14 @@ def _find_button(win, key):
         a = b.defaultAction()
         if a is not None and a.data() == key and b.isVisible():
             return b
+    # in a ribbon flyout (it shows the last variant used): put this one
+    # on its face, as a pick from its menu would
+    from khervecad import ribbon_flyout
+    for b in win.findChildren(ribbon_flyout.FlyoutButton):
+        for a in b.members():
+            if a.data() == key and b.isVisible():
+                b._show(a)
+                return b
     return None
 
 

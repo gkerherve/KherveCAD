@@ -196,7 +196,7 @@ def test_the_tab_builds_a_part_by_its_buttons(app, tmp_path):
 def test_every_tab_icon_is_painted():
     from khervecad import icons_cad
     from khervecad.sheet_metal_ui import COMMANDS
-    for style in ("Fusion", "SolidWorks"):
+    for style in ("SolidWorks",):
         for key in COMMANDS:
             assert icons_cad.icon(key, style) is not None, (key, style)
 

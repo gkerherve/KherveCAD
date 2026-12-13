@@ -21,7 +21,7 @@ def app():
 
 
 @pytest.mark.parametrize("theme", ["Light", "Dark"])
-@pytest.mark.parametrize("look", [None, "Fusion", "SolidWorks"])
+@pytest.mark.parametrize("look", [None, "SolidWorks"])
 def test_combo_list_drops_below_with_every_row(app, theme, look):
     saved = app.styleSheet()
     old = style._current

@@ -3534,14 +3534,11 @@ TOOLS = [
                                       "occlusion, anti-aliased); off "
                                       "uses the built-in painter."},
             "interface_style": {"type": "string",
-                                "enum": ["KherveCAD", "Fusion",
-                                         "SolidWorks"],
-                                "description": "Make the toolbars look "
-                                               "like KherveCAD's own "
-                                               "(classic), Fusion's "
-                                               "(tabs over icon panels) "
-                                               "or SolidWorks' "
-                                               "CommandManager. Only on "
+                                "enum": ["SolidWorks"],
+                                "description": "The toolbars' look: "
+                                               "SolidWorks' "
+                                               "CommandManager (the only "
+                                               "style left). Only on "
                                                "the user's request: it "
                                                "is their workspace."},
             "explode": {"type": "number",

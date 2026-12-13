@@ -354,7 +354,7 @@ def test_no_finish_button_and_a_tab_leaves_the_sketch(app):
     from khervecad.mainwindow import MainWindow
     win = MainWindow()
     try:
-        toolbar_style.apply(win, "Fusion")
+        toolbar_style.apply(win, "SolidWorks")
         sketch_mode.enter(win)
         assert sketch_mode.sketching(win)
         b = getattr(win, "_finish_sketch", None)

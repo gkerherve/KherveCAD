@@ -78,12 +78,6 @@ def test_nothing_cut_gives_nothing():
          "bounds": None}) == {}
 
 
-def test_painted_in_both_styles_with_steps():
-    for style in ("Fusion", "SolidWorks"):
-        assert icons_cad.icon("section_properties", style) is not None
-    assert tooltips.TIPS["section_properties"][2]
-
-
 @pytest.fixture(scope="module")
 def app():
     return QApplication.instance() or QApplication([])

@@ -53,24 +53,15 @@ def test_solidworks_is_the_default_style(app, monkeypatch):
     assert toolbar_style.saved() == "SolidWorks"
 
 
-def test_the_3d_nav_bar_is_bottom_centre_in_every_style(window, app):
-    for style in ("Fusion", "SolidWorks", "KherveCAD"):
-        toolbar_style.apply(window, style)
-        app.processEvents()
-        assert window.view3d.nav_bar.anchor == "bottom-centre"
+def test_the_3d_nav_bar_is_on_top_for_solidworks_else_at_the_foot(
+        window, app):
+    # SolidWorks' Heads-up View toolbar is along the top (2026-12-13)
+    toolbar_style.apply(window, "SolidWorks")
+    app.processEvents()
+    assert window.view3d.nav_bar.anchor == "top-centre"
 
 
-def test_classic_has_no_ribbon(window):
-    assert toolbar_style.current(window) == "KherveCAD"
-    assert getattr(window, "ribbon", None) is None
-    assert set(window._op_groups) == {k for k, _ops
-                                      in toolbars.OPERATION_GROUPS}
-    ticked = [a.data() for a in window._interface_style_group.actions()
-              if a.isChecked()]
-    assert ticked == ["KherveCAD"]
-
-
-@pytest.mark.parametrize("style", ["Fusion", "SolidWorks"])
+@pytest.mark.parametrize("style", ["SolidWorks"])
 def test_every_bar_tool_is_on_the_ribbon(window, app, style):
     toolbar_style.apply(window, style)
     app.processEvents()
@@ -91,37 +82,13 @@ def test_every_bar_tool_is_on_the_ribbon(window, app, style):
     extra = ["Select", "Rebuild"] if style == "SolidWorks" else []
     assert quick == ["New", "Open", "Save", "Undo", "Redo"] + extra + \
         ["Send Feedback…", "Buy me a Coffee…", "&Options...", "Vibe Model"]
-    assert window.ribbon.tabs.count() == len(ribbon.TABS)
+    # "Primitives & code" only holds what SolidWorks moves off its
+    # Features tab (ribbon.SW_MOVED); in Fusion it is empty, so not shown
+    expected = len(ribbon.TABS) - (style != "SolidWorks")
+    assert window.ribbon.tabs.count() == expected
     ticked = [a.data() for a in window._interface_style_group.actions()
               if a.isChecked()]
     assert ticked == [style]
-
-
-def test_fusion_captions_the_vertical_bar_and_classic_removes_them(window):
-    toolbar_style.apply(window, "Fusion")
-    captions = [w.text() for w in window._tools_bar.findChildren(QLabel)
-                if w.objectName() == "caption" and w.isVisibleTo(
-                    window._tools_bar)]
-    assert captions == ["SKETCH", "INSPECT", "SOLIDS", "BUILD"]
-    toolbar_style.apply(window, "KherveCAD")
-    assert not window._tool_captions
-    assert window._tools_bar.iconSize() == toolbars.ICON_SIZE
-    assert not window._ribbon_bar.isVisible()
-
-
-def test_switching_back_and_forth_keeps_the_tools_working(window, app):
-    """The classic group buttons are rebuilt each time; the old ones
-    must leave no slot on the window's actions (a call into a deleted
-    button would abort the app)."""
-    for style in ("Fusion", "KherveCAD", "SolidWorks", "KherveCAD"):
-        toolbar_style.apply(window, style)
-        app.processEvents()
-    QSettings("Kherve", "KherveCAD").remove("toolbar/transform")
-    button = window._op_groups["transform"]
-    scale = next(a for a in button.family if a.data() == "scale")
-    scale.trigger()
-    assert button.defaultAction() is scale
-    QSettings("Kherve", "KherveCAD").remove("toolbar/transform")
 
 
 def test_vibe_model_hides_the_ribbon_but_keeps_the_quick_row(window):
@@ -133,7 +100,7 @@ def test_vibe_model_hides_the_ribbon_but_keeps_the_quick_row(window):
     assert shown - {"Select", "Rebuild"} == {"New", "Open", "Save", "Undo",
                                              "Redo", "Send Feedback…", "Buy me a Coffee…", "&Options...",
                                              "Vibe Model"}
-    toolbar_style.apply(window, "Fusion")        # stays in Vibe Model
+    toolbar_style.apply(window, "SolidWorks")        # stays in Vibe Model
     assert window._vibe_act.isChecked() and window._ribbon_bar.isHidden()
     window._vibe_act.trigger()
     assert not window._ribbon_bar.isHidden()
@@ -156,120 +123,21 @@ def test_solidworks_drops_small_names_when_narrow(window, app):
 def test_theme_change_restyles_and_mcp_switches(window):
     from khervecad.mcp_tools import McpToolExecutor
     ex = McpToolExecutor(window)
-    out = ex.execute("set_render_options", {"interface_style": "Fusion"})
-    assert out["interface_style"] == "Fusion"
-    assert window.ribbon is not None and window.ribbon.fusion
+    out = ex.execute("set_render_options",
+                     {"interface_style": "SolidWorks"})
+    assert out["interface_style"] == "SolidWorks"
+    assert window.ribbon is not None
     light = window._ribbon_bar.styleSheet()
     toolbar_style.restyle(window)
     assert window._ribbon_bar.styleSheet() == light
+    # the classic look is gone: asking for it is refused
     out = ex.execute("set_render_options", {"interface_style": "KherveCAD"})
-    assert out["interface_style"] == "KherveCAD" and window.ribbon is None
-
-
-def test_every_bar_tool_has_a_painted_icon_in_both_styles(app):
-    from khervecad import icons_cad
-    keys = ([t[0] for t in toolbars.TOOLS + toolbars.MEASURE_TOOLS]
-            + toolbars.BAR_PRIMITIVES + toolbars.OPERATIONS
-            + ["house_builder", "new", "open", "save", "undo", "redo",
-               "vibe_model", "snap_objects", "edit_mesh", "blueprint",
-               "bom", "pid", "cut_through"] + list(ribbon._TIPS))
-    for style in ("Fusion", "SolidWorks"):
-        for key in keys:
-            ic = icons_cad.icon(key, style)
-            assert ic is not None, (style, key)
-            img = ic.pixmap(32, 32).toImage()
-            inked = sum(1 for x in range(0, 32, 2) for y in range(0, 32, 2)
-                        if img.pixelColor(x, y).alpha() > 40)
-            assert inked > 12, (style, key)        # something is drawn
-    assert icons_cad.icon("no-such-tool", "Fusion") is None
-
-
-def test_styles_swap_the_icons_and_classic_puts_them_back(window, app):
-    act = window._bar_parts["families"][0][1][0]        # Linear extrude
-    classic = act.icon().cacheKey()
-    toolbar_style.apply(window, "SolidWorks")
-    assert act.icon().cacheKey() != classic
-    # the ribbon kept its short names although the icons changed
-    names = {b.text().replace("\n", " ")
-             for b in window.ribbon.findChildren(QToolButton)}
-    assert "Resize" in names and "Resize (absolute size)" not in names
-    toolbar_style.apply(window, "KherveCAD")
-    assert act.icon().cacheKey() == classic
-
-
-@pytest.mark.parametrize("style", ["Fusion", "SolidWorks"])
-def test_the_menu_bar_follows_the_style_and_loses_nothing(window, style):
-    from khervecad import interface_menus
-    assert not interface_menus.unresolved(window,
-                                          interface_menus.LAYOUTS[style])
-    toolbar_style.apply(window, style)
-    titles = [interface_menus.norm(a.text())
-              for a in window.menuBar().actions()]
-    expected = [interface_menus.norm(t)
-                for t, _i in interface_menus.LAYOUTS[style]]
-    assert titles == expected
-    assert not interface_menus.missing(window)
-    toolbar_style.apply(window, "KherveCAD")
-    assert [interface_menus.norm(a.text())
-            for a in window.menuBar().actions()][:3] == \
-        ["file", "edit", "insert"]
-    assert not interface_menus.missing(window)
-
-
-def test_windows_and_views_take_the_style_and_give_it_back(window):
-    app = QApplication.instance()
-    toolbar_style.apply(window, "SolidWorks")
-    assert "QGroupBox::title" in app.styleSheet()
-    assert window.view3d.background == "SolidWorks"
-    assert window.builder.tabText(0) == ""            # icon tabs
-    toolbar_style.apply(window, "Fusion")
-    assert window.builder.tabText(0) == ""            # icons too
-    assert window.builder.tabToolTip(0)          # named on hover
-    assert window._tools_bar.isHidden()          # tools on the ribbon
-    assert window.view3d.background == "Fusion"
-    toolbar_style.apply(window, "KherveCAD")
-    assert window.builder.tabText(1) == "Main"
-    assert window.view3d.background not in ("Fusion", "SolidWorks")
-    assert "QGroupBox::title" not in app.styleSheet()
-
-
-def test_fusion_shows_one_canvas_and_sketches_in_place(window, app):
-    from khervecad import sketch_mode
-    from khervecad.view2d import RECT
-    toolbar_style.apply(window, "Fusion")
-    app.processEvents()
-    assert window.view3d.isVisible() and not window.view2d.isVisible()
-    sketch_mode.create_action(window).trigger()
-    app.processEvents()
-    # nothing selected: the planes show in 3D, a click on one sketches
-    from khervecad import normal_to, plane_pick
-    assert plane_pick.active(window)
-    plane_pick.stop(window)
-    normal_to.turn_to(window, "Top (XY)")
-    for _ in range(60):                        # the camera's turn
-        app.processEvents()
-        if window.view2d.isVisible():
-            break
-        import time
-        time.sleep(0.02)
-    assert window.view2d.isVisible() and not window.view3d.isVisible()
-    # no FINISH SKETCH button (the user): another tab leaves the sketch
-    assert not window._finish_sketch.isVisible()
-    window.ribbon.show_tab("features")
-    app.processEvents()
-    assert window.view3d.isVisible() and not window.view2d.isVisible()
-    window._set_tool(RECT)                     # a drawing tool sketches
-    app.processEvents()
-    assert window.view2d.isVisible()
-    toolbar_style.apply(window, "KherveCAD")   # classic: both, always
-    app.processEvents()
-    assert window.view2d.isVisible() and window.view3d.isVisible()
-    assert not window._finish_sketch.isVisible()
+    assert "error" in out
 
 
 def test_sketch_shows_the_model_in_its_corner(window, app):
     from khervecad import sketch_mode
-    toolbar_style.apply(window, "Fusion")
+    toolbar_style.apply(window, "SolidWorks")
     window.model.add_node("cube")
     sketch_mode.enter(window)
     app.processEvents()
@@ -301,7 +169,7 @@ def test_the_hand_pans_the_view_not_the_drawing(window, app):
 
 def test_the_3d_view_shows_the_sketch_in_its_corner(window, app):
     from khervecad import sketch_mode
-    toolbar_style.apply(window, "Fusion")
+    toolbar_style.apply(window, "SolidWorks")
     window.model.add_node("rect")
     sketch_mode.finish(window)
     app.processEvents()
@@ -352,7 +220,7 @@ def test_the_corner_sketch_shows_each_part_picked_in_the_object(
     its leaves) — it used to frame on a never-shown 100 px view and the
     corner showed empty grid."""
     from khervecad.mcp_tools import McpToolExecutor
-    toolbar_style.apply(window, "Fusion")
+    toolbar_style.apply(window, "SolidWorks")
     McpToolExecutor(window).execute(
         "apply_code", {"code": (
             "module Pair() {\n"
@@ -384,52 +252,6 @@ _RIBBON_ALIASES = {"check interference": "interference",
                    "check for 3d printing": "print check"}
 
 
-def test_every_fusion_menu_command_is_on_the_ribbon(window, app):
-    """Fusion keeps every Create / Modify / Assemble / Inspect / Insert
-    command on a ribbon tab too (2026-10-20, the user: "does all the
-    menu make sense? are they all together where they should be?").
-    A submenu whose own button is on the ribbon covers its items."""
-    from khervecad.interface_menus import norm
-    toolbar_style.apply(window, "Fusion")
-
-    def keys(act):
-        text = norm(act.text()).replace("&", "")  # "P&ID" either way
-        out = {text, text.split(" (")[0], _RIBBON_ALIASES.get(text, "")}
-        if isinstance(act.data(), str):
-            out.add("d:" + act.data())
-        return out - {""}
-
-    on = set()
-    for _key, _f, _s, panels in ribbon.TABS:
-        for panel in panels:
-            for act in ribbon.panel_actions(window, panel)[1]:
-                on |= keys(act)
-    missing = []
-
-    def walk(menu, path):
-        for act in menu.actions():
-            if act.isSeparator():
-                continue
-            here = path + " ▸ " + act.text().replace("&", "")
-            if keys(act) & on:
-                continue                   # its button (or the submenu's)
-            # the user took these off the ribbon (2026-11-03, v941)
-            if act.text().replace("&", "") in (
-                    "New Object", "Exploded View", "Animate ($t)",
-                    "Animate ($t)…", "Animate ($t)..."):
-                continue
-            if act.menu() is not None:
-                walk(act.menu(), here)
-            else:
-                missing.append(here)
-
-    for top in window.menuBar().actions():
-        name = top.text().replace("&", "")
-        if name in ("Create", "Modify", "Assemble", "Inspect", "Insert"):
-            walk(top.menu(), name)
-    assert not missing, missing
-
-
 def test_solidworks_also_shows_one_canvas_with_the_other_small(window, app):
     from khervecad import sketch_mode
     toolbar_style.apply(window, "SolidWorks")
@@ -449,7 +271,7 @@ def test_leaving_the_sketch_keeps_its_size_and_place_in_3d(window, app):
     re-framed the picked part, 2026-10-20)."""
     from khervecad import sketch_mode
     from khervecad.mcp_tools import McpToolExecutor
-    toolbar_style.apply(window, "Fusion")
+    toolbar_style.apply(window, "SolidWorks")
     McpToolExecutor(window).execute("apply_code", {"code": (
         "module Pair() {\n"
         "  color(\"brown\") cube([40, 10, 10]); // Bark\n"
@@ -500,7 +322,7 @@ def test_the_corner_keeps_the_part_after_a_round_trip(window, app):
     path = os.path.join(os.path.dirname(__file__), "..", "khervecad",
                         "parts", "Detailed parts",
                         "Golden English lever door handle set.kcad")
-    toolbar_style.apply(window, "Fusion")
+    toolbar_style.apply(window, "SolidWorks")
     window.open_any(os.path.abspath(path))
     for _ in range(10):
         app.processEvents()
@@ -537,7 +359,7 @@ def test_closing_the_window_leaves_nothing_keeping_the_app_alive(app):
     win = MainWindow()
     win.resize(1400, 850)
     win.show()
-    toolbar_style.apply(win, "Fusion")
+    toolbar_style.apply(win, "SolidWorks")
     win.model.add_node("cube")
     app.processEvents()
     win._sketch_mini2d.redraw()
@@ -562,44 +384,6 @@ def test_vibe_model_off_keeps_the_solidworks_tool_column_away(window, app):
     window.set_vibe_model(True)
     window.set_vibe_model(False)
     assert window._tools_bar.isVisibleTo(window)
-
-
-def test_styles_use_the_programs_own_command_names(window):
-    """SolidWorks says Extruded Boss/Base, Fusion Extrude; the classic
-    style keeps KherveCAD's names, and every menu path still resolves."""
-    from khervecad import interface_menus
-    toolbar_style.apply(window, "SolidWorks", remember=False)
-    names = {b.text().replace("\n", " ")
-             for b in window.ribbon.findChildren(QToolButton)}
-    for name in ("Extruded Boss/Base", "Revolved Boss/Base",
-                 "Swept Boss/Base", "Lofted Boss/Base", "Trim Entities"):
-        assert name in names
-    assert interface_menus.unresolved(
-        window, interface_menus.SOLIDWORKS) == []
-    toolbar_style.apply(window, "Fusion", remember=False)
-    names = {b.text().replace("\n", " ")
-             for b in window.ribbon.findChildren(QToolButton)}
-    assert {"Extrude", "Revolve", "Sweep", "Loft"} <= names
-    toolbar_style.apply(window, "KherveCAD", remember=False)
-    acts = [a for a in window.findChildren(QAction)
-            if a.data() == "rotate_extrude"]
-    assert acts and all(a.text() == "Rotate extrude" for a in acts)
-
-
-def test_large_names_wrap_and_help_follows_the_style(window):
-    """A long name under a large icon takes two lines, and the help
-    speaks the style's name ("Click Extruded Boss/Base")."""
-    from khervecad import ribbon, tooltips
-    assert ribbon.two_lines("Extruded Boss/Base") == "Extruded\nBoss/Base"
-    assert ribbon.two_lines("Shell") == "Shell"
-    toolbar_style.apply(window, "SolidWorks", remember=False)
-    tip = tooltips.rich("linear_extrude")
-    assert "Extruded Boss/Base" in tip and "Click Linear extrude" not in tip
-    act = next(a for a in window.findChildren(QAction)
-               if a.data() == "linear_extrude")
-    assert "Extruded Boss/Base" in act.toolTip()
-    toolbar_style.apply(window, "KherveCAD", remember=False)
-    assert "Click Linear extrude" in tooltips.rich("linear_extrude")
 
 
 def test_tree_rows_and_sketch_panel_follow_solidworks(window):

@@ -57,7 +57,9 @@ SURFACE_STYLES = set(glrender.SURFACES)
 
 #: what a part with no colour of its own wears (2026-10-31, the user:
 #: "the colour of the box usually grey, dark grey")
-PART_COLOR = "#7a7f87"
+# SolidWorks' default part: a light blue-grey with white highlights
+# (2026-12-13, the user, comparing eight exercises side by side)
+PART_COLOR = "#b4c0ce"
 #: the edge lines (creases and outlines) on the model
 EDGE_COLOR = "#000000"
 
@@ -647,6 +649,9 @@ class View3D(QWidget):
     #: the CAD furniture: ground grid, X/Y/Z axes and the status line.
     #: A viewer built on this view (KherveHouse) turns it off.
     cad_furniture = True
+    #: SolidWorks' look: the X / Y / Z triad in the bottom-left corner
+    #: instead of axes at the origin, and no source / triangles line
+    corner_triad = False
     _transparent = False
 
     def set_view(self, name: str, animate: bool = True):
@@ -1834,7 +1839,10 @@ class View3D(QWidget):
             painter.end()
             return
         if self.cad_furniture and self.axes:
-            self._draw_axes(painter, t, eye, right, up, forward)
+            if self.corner_triad:
+                self._draw_corner_triad(painter, right, up, forward)
+            else:
+                self._draw_axes(painter, t, eye, right, up, forward)
         pair = BACKGROUNDS.get(self.background)
         if pair is None:
             painter.setPen(QColor(t["text"]))
@@ -1846,7 +1854,7 @@ class View3D(QWidget):
             scalebar.draw(painter, self.width(), self.height(),
                           scalebar.px_per_unit(self), self.unit,
                           painter.pen().color(), self.real_scale)
-        if self.cad_furniture:
+        if self.cad_furniture and not self.corner_triad:
             painter.drawText(8, self.height() - 8,
                          language.tr("{source} — {count} triangles "
                                     "· {style}").format(
@@ -2304,6 +2312,32 @@ class View3D(QWidget):
         painter.setPen(Qt.NoPen)
         Stage._fade_horizon(self, painter, hom.map(far), eye, forward,
                             0.0, t, ortho)
+
+    def _draw_corner_triad(self, painter, right, up, forward):
+        """SolidWorks' reference triad: three short coloured arrows in
+        the bottom-left corner turning with the view, above the scale
+        bar."""
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        font = painter.font()
+        font.setBold(True)
+        font.setPixelSize(10)
+        painter.setFont(font)
+        o = QPointF(34, self.height() - 70)
+        size = 22
+        order = sorted(range(3), key=lambda k: forward[k])
+        for k in reversed(order):                  # nearest drawn last
+            colour = ("#d64545", "#3f9e4d", "#3a6fd8")[k]
+            dx, dy = size * right[k], -size * up[k]
+            tip = QPointF(o.x() + dx, o.y() + dy)
+            pen = QPen(QColor(colour))
+            pen.setWidthF(2.0)
+            pen.setCapStyle(Qt.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(o, tip)
+            painter.drawText(QPointF(tip.x() + dx * 0.3 - 3,
+                                     tip.y() + dy * 0.3 + 4), "XYZ"[k])
+        painter.restore()
 
     def _draw_axes(self, painter, t, eye, right, up, forward):
         origin = self._project(eye, right, up, forward, (0, 0, 0))

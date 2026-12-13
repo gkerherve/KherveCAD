@@ -44,11 +44,3 @@ def test_a_top_plane_rectangle_revolves_about_its_y_axis(win):
     assert abs(z0 + 40) < 0.5 and abs(z1 - 40) < 0.5
 
 
-def test_the_classic_style_keeps_openscads_revolve(win):
-    from khervecad import revolve_feature, toolbar_style
-    win._interface_style = toolbar_style.CLASSIC
-    m = win.model
-    obj = m.add_node("component", {}, name="Classic")
-    r = m.add_node("rect", dict(x=0, y=0, width=40, height=10),
-                   parent=obj, name="Base")
-    assert revolve_feature.revolve(win, [r]) is None

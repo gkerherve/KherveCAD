@@ -88,7 +88,7 @@ def _ribbon_actions(win):
     return out
 
 
-@pytest.mark.parametrize("style", ["Fusion", "SolidWorks"])
+@pytest.mark.parametrize("style", ["SolidWorks"])
 def test_every_menu_command_is_on_the_ribbon(window, app, style):
     toolbar_style.apply(window, style)
     on = set()
@@ -117,7 +117,7 @@ def test_every_menu_command_is_on_the_ribbon(window, app, style):
     assert not missing, missing
 
 
-@pytest.mark.parametrize("style", ["Fusion", "SolidWorks"])
+@pytest.mark.parametrize("style", ["SolidWorks"])
 def test_every_ribbon_icon_is_painted_in_its_style(window, app, style):
     toolbar_style.apply(window, style)
     bad = []
@@ -149,7 +149,7 @@ def test_every_ribbon_button_does_something(window, app, monkeypatch,
     """Each button, clicked on a document holding a cube that is
     selected: no Python error, and something visible — the model, a
     window, a tool, a dock, a toggle, a message, a dialog asked."""
-    toolbar_style.apply(window, "Fusion")
+    toolbar_style.apply(window, "SolidWorks")
     asked, errors = [], []
 
     def ask(kind, result):
@@ -239,7 +239,7 @@ def test_every_ribbon_button_does_something(window, app, monkeypatch,
     assert not silent, silent
 
 
-@pytest.mark.parametrize("style", ["Fusion", "SolidWorks"])
+@pytest.mark.parametrize("style", ["SolidWorks"])
 def test_every_ribbon_button_has_its_detail_help(window, app, style):
     """Hovering any ribbon icon shows a help card, not just its name."""
     toolbar_style.apply(window, style)
@@ -250,7 +250,7 @@ def test_every_ribbon_button_has_its_detail_help(window, app, style):
 
 def test_the_search_finds_a_command_and_shows_where_it_is(window, app):
     from khervecad import ribbon_search
-    toolbar_style.apply(window, "Fusion")
+    toolbar_style.apply(window, "SolidWorks")
     box = window.ribbon.search
     found = ribbon_search.matches(box.items(), "blueprint")
     assert found[0][0].startswith("Blueprint — PUBLISH")

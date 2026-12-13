@@ -81,8 +81,10 @@ def test_red_cross_discards_the_sketch_and_tick_keeps_it(app):
     try:
         win.show()
         QTest.qWait(50)
+        from khervecad import sketch_mode
+        sketch_mode.enter(win)            # the 2D sketch on show
+        QTest.qWait(50)
         c = sketch_confirm.corner(win)
-        sketch_confirm.begin(win)
         assert c.isVisible()
         win.model.add_node("circle", dict(x=0, y=0, radius=5))
         QTest.qWait(50)

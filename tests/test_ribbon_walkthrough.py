@@ -146,7 +146,7 @@ def test_a_fold_after_flanges_says_what_to_do(win):
 
 
 # ---------------------------------------------------------- Library tab
-@pytest.mark.parametrize("style", ["Fusion", "SolidWorks"])
+@pytest.mark.parametrize("style", ["SolidWorks"])
 def test_the_library_tab_holds_every_subject_of_the_library_menu(win,
                                                                  style):
     toolbar_style.apply(win, style, remember=False)

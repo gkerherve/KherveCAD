@@ -32,7 +32,7 @@ def win():
 def test_on_the_top_bar_and_in_help(win):
     from khervecad import feedback, options_dialog, toolbar_style
     fb, cup = feedback.actions(win)
-    for style in ("KherveCAD", "SolidWorks", "Fusion"):
+    for style in ("SolidWorks",):
         toolbar_style.apply(win, style, remember=False)
         from PyQt5.QtWidgets import QToolBar
         bars = [b for b in win.findChildren(QToolBar) if b.isVisible()

@@ -57,7 +57,7 @@ def test_escape_stops_wherever_the_focus_is(window):
 
 def test_select_is_the_first_button_of_every_tab(window):
     from khervecad import ribbon, toolbar_style
-    toolbar_style.apply(window, "Fusion")
+    toolbar_style.apply(window, "SolidWorks")
     try:
         assert stop_tool.action(window).data() == "stop_select"
         from PyQt5.QtWidgets import QToolButton

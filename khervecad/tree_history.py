@@ -110,6 +110,17 @@ def build_fixed(tree):
         font = part.font(0)
         font.setBold(True)
         part.setFont(0, font)
+        # SolidWorks' three folders under the part's name (2026-12-13,
+        # the user): History, Sensors, Annotations — named, empty for now
+        for label, glyph, role, tip in (
+                ("History", "mdi.history", "history",
+                 "The features in the order they were made: the rows "
+                 "below"),
+                ("Sensors", "mdi.gauge", "sensors",
+                 "Sensors watch a value (mass, a dimension) — none yet"),
+                ("Annotations", "mdi.alpha-a-box-outline", "annotations",
+                 "Notes and dimensions shown on the part — none yet")):
+            row(root, label, glyph, role, tip)
     text = language.tr("Material <{m}>").format(m=material_text(tree))
     mat = row(root, "Material", "mdi.texture-box", "material",
               "Right-click to set the material of every part in view")
@@ -534,7 +545,12 @@ def _rollback_bar(tree):
         tip = ("Everything below is rolled back — right-click a row ▸ "
                "Roll forward to bring it back")
     bar = QTreeWidgetItem()
-    bar.setText(0, "━━━━  " + language.tr("Rollback") + "  ━━━━")
+    # SolidWorks' rollback bar: a plain blue line, no words (2026-12-13)
+    bar.setText(0, "")
+    from PyQt5.QtCore import QSize
+    from PyQt5.QtGui import QBrush, QColor
+    bar.setBackground(0, QBrush(QColor(40, 110, 200)))
+    bar.setSizeHint(0, QSize(10, 3))
     bar.setData(0, ROLE_FIXED, "rollback")
     bar.setToolTip(0, language.tr(tip))
     bar.setFlags(Qt.ItemIsEnabled)

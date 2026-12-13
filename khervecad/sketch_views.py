@@ -49,6 +49,47 @@ def show(win, name):
     view_anim.glide_3d(v, goal)
 
 
+def _paint(key):
+    """SolidWorks-coloured icons (2026-12-13, the user: "not purple"):
+    a pale grey cube with its faces shaded and a blue front for the
+    views, a blue arrow onto a grey plane for Normal To."""
+    from PyQt5.QtCore import QPointF, Qt
+    from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, \
+        QPolygonF
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    edge = QPen(QColor(70, 78, 90), 2.2)
+    blue = QColor(40, 110, 200)
+
+    def poly(pts, fill):
+        p.setPen(edge)
+        p.setBrush(fill)
+        p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in pts]))
+    if key == "sk_normal_to":
+        poly([(6, 44), (40, 44), (58, 56), (24, 56)], QColor(205, 210, 218))
+        p.setPen(QPen(blue, 5, cap=Qt.RoundCap))
+        p.drawLine(32, 6, 32, 38)
+        p.setPen(Qt.NoPen)
+        p.setBrush(blue)
+        p.drawPolygon(QPolygonF([QPointF(22, 30), QPointF(42, 30),
+                                 QPointF(32, 46)]))
+    else:
+        # the cube seen as each view sees it: top, left, right faces
+        tilt = {"view_isometric": (14, 14), "view_dimetric": (8, 18),
+                "view_trimetric": (10, 20)}[key]
+        a, b = tilt
+        top = [(32, 6), (58, 6 + a), (32, 6 + 2 * a), (6, 6 + a)]
+        left = [(6, 6 + a), (32, 6 + 2 * a), (32, 58), (6, 58 - a)]
+        right = [(32, 6 + 2 * a), (58, 6 + a), (58, 58 - a), (32, 58)]
+        poly(top, QColor(232, 234, 238))
+        poly(left, blue)
+        poly(right, QColor(190, 196, 206))
+    p.end()
+    return QIcon(pm)
+
+
 def actions(win):
     acts = getattr(win, "_sketch_view_actions", None)
     if acts is not None:
@@ -66,10 +107,10 @@ def actions(win):
              lambda: show(win, "Dimetric")),
             ("view_trimetric", "mdi.cube", "Trimetric",
              lambda: show(win, "Trimetric"))):
-        act = QAction(icons.icon(glyph, icons.family_color("measure")),
-                      language.tr(text), win)
+        act = QAction(_paint(key), language.tr(text), win)
         act.setData(key)
-        toolbars.remember_glyph(act, glyph, "measure")
+        # "painted": restyle_icons keeps this drawing in every style
+        toolbars.remember_glyph(act, "painted", "measure")
         tooltips.apply(act, key)
         act.triggered.connect(lambda _=False, f=slot: f())
         acts.append(act)

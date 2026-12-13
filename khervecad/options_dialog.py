@@ -222,7 +222,10 @@ class OptionsDialog(QDialog):
             self.style.addItem(tr(toolbar_style.LABELS[name]), name)
         self.style.setCurrentIndex(max(0, self.style.findData(
             toolbar_style.current(self.win))))
-        form.addRow(tr("Interface style:"), self.style)
+        if len(toolbar_style.STYLES) > 1:
+            form.addRow(tr("Interface style:"), self.style)
+        else:
+            self.style.hide()
         self._choice(form, "view/3d render style", "Display style:")
         self._choice(form, "view/3d background", "Background:")
         for path, label in (
