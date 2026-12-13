@@ -307,11 +307,16 @@ def style_panel(win, style):
     # icons did not fit the 250 px column beside the ⋯ button
     # seven pages since the SolidWorks panel (side_panel): tighter
     pad = "3px 3px" if style in ("SolidWorks", "Fusion") else "4px 9px"
+    # icon tabs as wide as their icon (2026-12-13, the user: macOS gave
+    # each tab 41 px for an 18 px icon, so the row looked spread out)
+    width = "min-width: 22px; max-width: 26px; " \
+        if style in ("SolidWorks", "Fusion") else ""
     panel.setStyleSheet("QTabWidget::tab-bar { alignment: left; } "
-                        "QTabBar::tab { padding: %s; }" % pad)
+                        "QTabBar::tab { padding: %s; %s}" % (pad, width))
     if style in ("SolidWorks", "Fusion"):
         from PyQt5.QtCore import QSize
         panel.setIconSize(QSize(18, 18))
+        panel.tabBar().setExpanding(False)
     if style == "Fusion":
         from . import browser_tabs
         caption = browser_tabs.caption_button(panel)
