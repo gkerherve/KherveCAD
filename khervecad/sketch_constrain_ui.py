@@ -901,7 +901,7 @@ def _paint_radius(view, painter, items, cont, index, row, ink, bg):
     from . import dim_more
     text = dim_more.text(row)
     font = painter.font()
-    font.setBold(True)
+    font.setBold(False)
     painter.setFont(font)
     fm = painter.fontMetrics()
     tw = fm.horizontalAdvance(text)
@@ -916,6 +916,11 @@ def _paint_radius(view, painter, items, cont, index, row, ink, bg):
     if hasattr(view, "_dim_hits"):
         view._dim_hits.append((QRectF(chip), (cont, "constraint", index)))
     return True
+
+
+#: Smart Dimensions as SolidWorks draws them: thin black text and arrows
+#: straight on the sketch, no coloured chip (2026-12-13, the user)
+SW_DIM_INK = "#1a1a1a"
 
 
 def _dim_text(row):
@@ -933,7 +938,7 @@ def _paint_dimensions(view, painter):
     if model is None or not hasattr(view, "_dim_screen"):
         return set()
     items = {it.node.id: it for it in _shape_items(scene)}
-    ink, bg = QColor("#1565c0"), QColor(255, 255, 255, 235)
+    ink, bg = QColor(SW_DIM_INK), QColor(255, 255, 255, 0)
     drawn = set()
     hidden = not getattr(scene, "show_sketch_dims", True)
     for cont in shown_containers(scene):

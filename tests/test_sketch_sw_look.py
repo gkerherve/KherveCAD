@@ -1,0 +1,62 @@
+# KherveCAD - easy CAD GUI on the OpenSCAD engine.
+# Copyright (C) 2026 Gwilherm Kerherve. GPL-3.0-or-later; see LICENSE.
+"""Sketch mode drawn like SolidWorks (2026-12-13): a light part behind
+the sketch, unfilled shapes, black dimensions, a white page and the
+"Under Defined · Editing Sketch" status text."""
+from PyQt5.QtGui import QColor
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import QApplication
+import pytest
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+def test_part_behind_the_sketch_is_light(app):
+    from khervecad import sketch_backdrop as sb
+    out = sb.light_colours([None, ("#203040", 1.0, "Metal"),
+                            ([0.1, 0.2, 0.3], 0.5)], 3)
+    assert out[0][0] == sb.SW_PART
+    dark = QColor(out[1][0])
+    assert dark.lightness() > QColor("#203040").lightness() + 80
+    assert out[1][1:] == (1.0, "Metal")
+    assert QColor(out[2][0]).lightness() > 140 and out[2][1] == 0.5
+    assert len(sb.light_colours(None, 4)) == 4
+
+
+def test_sketch_shapes_are_not_filled(app):
+    from khervecad.model import CadNode
+    from khervecad.view2d import _shape_fill
+    n = CadNode("rect", "R", dict(x=0, y=0, width=5, height=5))
+    assert _shape_fill(n).style() == Qt.NoBrush
+
+
+def test_dimensions_are_black(app):
+    from khervecad import sketch_constrain_ui as scu
+    assert QColor(scu.SW_DIM_INK).lightness() < 40
+
+
+def test_status_words():
+    from khervecad import sketch_status as ss
+    assert ss.definedness({}) == "free"
+    assert ss.definedness({1: "defined", 2: "free"}) == "free"
+    assert ss.definedness({1: "defined"}) == "defined"
+    assert ss.definedness({1: "defined", 2: "over"}) == "over"
+
+
+def test_white_page_and_no_grid_while_sketching(app, monkeypatch):
+    from khervecad import view2d
+    from khervecad.mainwindow import MainWindow
+    win = MainWindow()
+    try:
+        win.resize(1200, 800)
+        win.show()
+        monkeypatch.setattr(view2d, "_sw_sketching", lambda v: True)
+        img = win.view2d.viewport().grab().toImage()
+        c = QColor(img.pixel(img.width() // 3, img.height() // 3))
+        assert (c.red(), c.green(), c.blue()) == (255, 255, 255)
+    finally:
+        win._dirty = False
+        win.close()

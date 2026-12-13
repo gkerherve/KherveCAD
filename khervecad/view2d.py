@@ -823,6 +823,25 @@ def _profile_shapes(focus):
     return out
 
 
+def _sw_sketching(view) -> bool:
+    """True while a sketch is being edited in this 2D view (Sketch Mode):
+    it is then drawn like SolidWorks' — white page, no grid."""
+    try:
+        from . import sketch_mode
+        win = view.window()
+        return bool(sketch_mode.active(win) and sketch_mode.sketching(win))
+    except Exception:
+        return False
+
+
+def _sketch_grid() -> bool:
+    """The grid while sketching: off, as in SolidWorks, unless asked for
+    (QSettings ``sketch/show_grid``)."""
+    from PyQt5.QtCore import QSettings
+    v = QSettings().value("sketch/show_grid", False)
+    return v in (True, "true", "1", 1)
+
+
 def _shape_fill(node):
     """A sketch shape's fill: light blue — but only its outline once a
     Regions node uses it (the region is the solid; filled, a hole read as
@@ -830,7 +849,7 @@ def _shape_fill(node):
     parent = node.parent
     if parent is not None and parent.type == "regions":
         return QBrush(Qt.NoBrush)
-    return QBrush(QColor(33, 118, 199, 40))
+    return QBrush(Qt.NoBrush)     # SolidWorks: lines only, no fill
 
 
 def _construction_look(item, node):
@@ -2906,7 +2925,10 @@ class SketchView(QGraphicsView):
         if refs:                        # under the grid, like a backdrop
             from . import refimage
             refimage.draw_2d(painter, refs, scene.plane)
-        if scene.show_grid:
+        sketching = _sw_sketching(self)
+        if sketching:                   # SolidWorks: a plain white page
+            painter.fillRect(rect, QColor(255, 255, 255))
+        if scene.show_grid and (not sketching or _sketch_grid()):
             self._draw_grid(painter, rect)
         # the MODEL seen square on, behind a sketch on a face (SolidWorks'
         # Normal To: sketch_backdrop.py)
@@ -3185,7 +3207,7 @@ class SketchView(QGraphicsView):
         mid = QPointF((oa.x() + ob.x()) / 2 + nx * 12,
                       (oa.y() + ob.y()) / 2 + ny * 12)
         font = painter.font()
-        font.setBold(True)
+        font.setBold(False)
         painter.setFont(font)
         fm = painter.fontMetrics()
         tw, th = fm.horizontalAdvance(text), fm.height()

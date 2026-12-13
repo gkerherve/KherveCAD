@@ -271,6 +271,11 @@ def enter(win):
     if getattr(win, "ribbon", None) is not None:
         win.ribbon.show_tab("sketch")
     win.view2d.setFocus()
+    try:                             # "Under Defined · Editing Sketch 3"
+        from . import sketch_status
+        QTimer.singleShot(0, lambda: sketch_status.start(win))
+    except Exception:
+        pass
 
 
 def finish(win):

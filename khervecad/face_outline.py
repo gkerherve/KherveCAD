@@ -979,7 +979,7 @@ def _paint_face(painter, segments):
                 fill.lineTo(QPointF(*q))
             fill.closeSubpath()
     painter.setPen(Qt.NoPen)
-    painter.setBrush(QColor(90, 165, 255, 70))
+    painter.setBrush(QColor(90, 165, 255, 28))
     painter.drawPath(fill)
     painter.setBrush(Qt.NoBrush)
 

@@ -126,6 +126,45 @@ def camera(focus, centre, px_per_mm, width, height):
                 distance=focal / max(px_per_mm, 1e-9))
 
 
+#: the part behind a sketch, as SolidWorks shows it: pale grey-blue
+SW_PART = "#c9d3df"
+#: how far a part's own colour is lifted towards white behind a sketch
+LIFT = 0.55
+
+
+def light_colours(cols, n):
+    """The part's colours made light, as SolidWorks shows the model
+    behind a sketch (2026-12-13, the user: a dark navy part read as a
+    heavy block): an uncoloured face is `SW_PART`, a coloured one lifted
+    `LIFT` of the way to white; alpha and material are kept."""
+    from PyQt5.QtGui import QColor
+    out = []
+    for i in range(n):
+        c = cols[i] if cols and i < len(cols) else None
+        if not c or not c[0]:
+            out.append((SW_PART, 1.0))
+            continue
+        v = c[0]
+        if isinstance(v, str):
+            q = QColor(v)
+        elif isinstance(v, (list, tuple)) and len(v) >= 3:
+            try:
+                q = QColor.fromRgbF(*[min(max(float(t), 0.0), 1.0)
+                                      for t in v[:3]])
+            except (TypeError, ValueError):
+                q = None
+        else:
+            q = None
+        if q is None or not q.isValid():
+            out.append(c)
+            continue
+        q = QColor(int(q.red() + (255 - q.red()) * LIFT),
+                   int(q.green() + (255 - q.green()) * LIFT),
+                   int(q.blue() + (255 - q.blue()) * LIFT))
+        out.append((q.name(),) + tuple(c[1:]))
+    return out
+
+
 def render(window, focus, rect, px_per_mm, pixel_ratio=1.0):
     """The picture of the part behind the sketch over scene rectangle
     *rect* (x, y, w, h — the sketch's own coordinates) at *px_per_mm*:
@@ -134,6 +173,7 @@ def render(window, focus, rect, px_per_mm, pixel_ratio=1.0):
     tris, cols = focus.mesh()
     if not tris:
         return None
+    cols = light_colours(cols, len(tris))
     x, y, w, h = rect
     k = float(px_per_mm)
     if max(w, h) * k > MAX_PX:
