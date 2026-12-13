@@ -165,6 +165,24 @@ def light_colours(cols, n):
     return out
 
 
+#: how much white is laid over the part's picture (SolidWorks' pale
+#: model behind a sketch: a face seen square on is lit dimly)
+PALE = 0.5
+
+
+def _pale(image):
+    """*image* with `PALE` white laid over the part only (transparent
+    pixels stay transparent)."""
+    from PyQt5.QtGui import QColor, QImage, QPainter
+    img = image.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+    p = QPainter(img)
+    p.setCompositionMode(QPainter.CompositionMode_SourceAtop)
+    p.setOpacity(PALE)
+    p.fillRect(img.rect(), QColor(255, 255, 255))
+    p.end()
+    return img
+
+
 def render(window, focus, rect, px_per_mm, pixel_ratio=1.0):
     """The picture of the part behind the sketch over scene rectangle
     *rect* (x, y, w, h — the sketch's own coordinates) at *px_per_mm*:
@@ -196,6 +214,7 @@ def render(window, focus, rect, px_per_mm, pixel_ratio=1.0):
             edges=True, cavity=False)
     finally:
         view3d.stage = stage
+    image = _pale(image)
     # the scene is Y-up: drawn through its flipped transform the picture
     # comes out the right way round only when stored upside down
     rect = (x + (w - w2) / 2.0, y + (h - h2) / 2.0, w2, h2)

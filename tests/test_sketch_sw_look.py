@@ -60,3 +60,14 @@ def test_white_page_and_no_grid_while_sketching(app, monkeypatch):
     finally:
         win._dirty = False
         win.close()
+
+
+def test_part_picture_is_paled(app):
+    from PyQt5.QtGui import QImage
+    from khervecad import sketch_backdrop as sb
+    img = QImage(4, 4, QImage.Format_ARGB32)
+    img.fill(QColor(60, 60, 60))
+    img.setPixelColor(0, 0, QColor(0, 0, 0, 0))
+    out = sb._pale(img).convertToFormat(QImage.Format_ARGB32)
+    assert QColor(out.pixel(2, 2)).lightness() > 140
+    assert QColor.fromRgba(out.pixel(0, 0)).alpha() == 0
