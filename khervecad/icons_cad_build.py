@@ -264,9 +264,9 @@ def _tab_code(d):
     page.lineTo(0.86, 0.94)
     page.lineTo(0.16, 0.94)
     page.closeSubpath()
-    d.path(page, d.pal.paper, width=0.04)
+    d.path(page, d.pal.body, width=0.04)      # SolidWorks yellow
     d.poly([QPointF(0.64, 0.06), QPointF(0.64, 0.28),
-            QPointF(0.86, 0.28)], shade(d.pal.body, 0.9), width=0.03)
+            QPointF(0.86, 0.28)], shade(d.pal.body, 0.75), width=0.03)
     ink = QColor(31, 111, 197)          # the SolidWorks blue of the tabs
     for a, b, c in (((0.40, 0.40), (0.26, 0.58), (0.40, 0.76)),
                     ((0.62, 0.40), (0.76, 0.58), (0.62, 0.76))):
