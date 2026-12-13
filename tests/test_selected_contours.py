@@ -239,3 +239,24 @@ def test_leaving_a_boss_sketch_with_two_touching_regions_asks(win):
     QTest.qWait(50)
     assert not [n for n in win.model.root.walk()
                 if n.type == "linear_extrude"], "extruded both regions"
+
+
+def test_a_just_left_sketch_with_touching_regions_asks(win):
+    """Exercise 14's web: the sketch just left (nothing selected) is
+    lines tangent to a circle — a triangle touching the circle's disc.
+    Extruded Boss took both at once and filled the lug's bore; shapes the
+    user SELECTED by hand still extrude at once (the lever)."""
+    from khervecad import refgeom_ui, sketch_regions
+    group = refgeom_ui.sketch_on(win, origin=(0, 0, 0), normal=(0, 0, 1),
+                                 label="Sketch", open_2d=False)
+    m = win.model
+    tl, tr = (-6.154, 30.287), (6.154, 30.287)      # tangent to the circle
+    pts = [tl, (-17.5, 14), (17.5, 14), tr]
+    shapes = [m.add_node("line", dict(x1=a[0], y1=a[1], x2=b[0], y2=b[1],
+                                      width=0.2), parent=group)
+              for a, b in zip(pts, pts[1:])]
+    shapes.append(m.add_node("circle", dict(x=0, y=26, radius=7.5),
+                             parent=group))
+    assert sketch_regions.extrude_selection(win, shapes,
+                                            ask_touching=True) is False
+    assert sketch_regions.extrude_selection(win, shapes) is True

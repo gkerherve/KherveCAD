@@ -1656,7 +1656,7 @@ def _nested_in_another(node, mates):
     return False
 
 
-def extrude_selection(window, nodes, cut=False):
+def extrude_selection(window, nodes, cut=False, ask_touching=False):
     """Extruded Boss on SELECTED sketch shapes — lines, a polygon's
     sides, circles: the area they close is extruded at once, holes left
     out, no regions to click (the user: "as simple as possible"). False
@@ -1689,7 +1689,8 @@ def extrude_selection(window, nodes, cut=False):
         # closes nothing (often just the line drawn last, still
         # selected): ask for the regions the usual way
         return False
-    if _dividing_line(shapes, face_list, keep):
+    if _dividing_line(shapes, face_list, keep) or (
+            ask_touching and _touching(face_list, keep)):
         # lines inside an outline split it into areas side by side (the
         # stool's seat-and-front strip and the end wall's panel): which
         # to extrude is the user's choice, as SolidWorks' Selected
@@ -1711,6 +1712,20 @@ def extrude_selection(window, nodes, cut=False):
         # cut — no piece left standing where a part's outline split it
         _make_cut(window, ext)
     return True
+
+
+def _touching(face_list, keep):
+    """Two kept areas sharing an edge. A whole sketch taken because it was
+    just left (not selected by hand): lines tangent to a circle close a
+    triangle against the circle's disc — Exercise 14's web filled the
+    lug's bore — so the user picks, as SolidWorks' Selected Contours."""
+    if len(keep) < 2:
+        return False
+    cs = [face_list[i][0] for i in keep]
+    union = cs[0]
+    for c in cs[1:]:
+        union = union + c
+    return len(union.decompose()) < len(cs)
 
 
 def _dividing_line(shapes, face_list, keep):

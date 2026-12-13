@@ -1193,6 +1193,7 @@ class MainWindow(QMainWindow):
             return
         from . import cut_feature
         boss = cut_feature.BOSS_OF_OP.get(op)
+        implicit = False         # the sketch just left, not a selection
         if boss and not nodes and op in ("linear_extrude", "rotate_extrude"):
             # the sketch just left, as SolidWorks keeps it selected: the
             # Extrude window opens on it, no tree click (the user)
@@ -1200,6 +1201,7 @@ class MainWindow(QMainWindow):
             nodes = sketch_regions.last_sketch(self)
             if nodes:
                 tree.select_nodes(nodes)
+                implicit = True
         if boss and self._boss_elsewhere(nodes, boss):
             return
         if op in ("linear_extrude", "rotate_extrude") and nodes:
@@ -1254,7 +1256,8 @@ class MainWindow(QMainWindow):
             from . import sketch_regions
             # sketch shapes SELECTED (sides, lines, circles): extrude the
             # area they close at once — nothing more to click (the user)
-            if nodes and sketch_regions.extrude_selection(self, nodes):
+            if nodes and sketch_regions.extrude_selection(
+                    self, nodes, ask_touching=implicit):
                 return
             # nothing selected and several sketches: show them ALL, each
             # on its own plane, the first click chooses (the user)
