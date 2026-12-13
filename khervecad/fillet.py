@@ -1442,6 +1442,11 @@ def baked(node, env) -> dict:
         except Exception:
             names = None
         detail = int(_num(p.get("detail", 6), env, 6.0))
+        if str(p.get("kind", "round")) == "round":
+            # a large round keeps chords about 2 mm long (OpenSCAD's
+            # $fs): at 6 chords an R32 cut 0.2 % of a part too much
+            r = abs(_num(p.get("radius", 2.0), env, 2.0))
+            detail = max(detail, min(32, math.ceil(r * math.pi / 4)))
         if isinstance(mesh._FN_OVERRIDE, (int, float)) and \
                 mesh._FN_OVERRIDE >= FINE_FN:
             # the mass's true-circle passes ($fn 128 and 256): the round

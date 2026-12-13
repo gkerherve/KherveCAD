@@ -687,3 +687,14 @@ def test_an_uneven_chamfer_round_trips_through_scad(app):
     back, _warn = scadparse.parse_scad(code)
     f = next(n for n in back.walk() if n.type == "fillet")
     assert f.params["distance2"] == 2 and f.params["flip"] is True
+
+
+def test_a_large_round_gets_enough_segments(app):
+    """A R32 round at the default detail was 6 chords: 0.2 % of the
+    part's material too much cut away (the angle bracket's fillet)."""
+    doc, cube = _box(100.0, 60.0, 50.0)
+    node = doc.wrap_nodes([cube], "fillet")
+    node.params.update(radius=32.0, edges=[[0, 0, 50, 100, 0, 50]])
+    vol = _volume(mesh.tessellate(doc.root))
+    ideal = 100 * 60 * 50 - (1 - math.pi / 4) * 32 ** 2 * 100
+    assert abs(vol - ideal) / ideal < 0.0003
