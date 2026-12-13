@@ -831,6 +831,18 @@ class Player:
         from . import plane_pick
         want = PLANES.get(_plain(name).split()[0], name)
         state = getattr(self.win, "_plane_pick", None) or {}
+        if not state.get("polys") and \
+                getattr(self.win, "_feature_pick", None):
+            # the planes start hidden once a part stands (2026-12-13):
+            # switch them on with the bar's Planes button, as a person
+            from . import feature_pick
+            bar = feature_pick.bars(self.win).get("view3d")
+            btn = bar.buttons.get("planes") if bar is not None else None
+            if btn is not None and not btn.isChecked():
+                self._real_click(btn) if hasattr(self, "_real_click") \
+                    else btn.click()
+                QTest.qWait(200)
+            state = getattr(self.win, "_plane_pick", None) or {}
         if not state.get("polys"):
             raise ScriptError("the main planes are not offered now: "
                               "press Sketch (or the tool that asks for a "
@@ -1055,6 +1067,14 @@ class Player:
         """Type a value into the Properties panel of the selected node:
         {field, text}, or a polygon's point {field: 'points', row, col}."""
         panel = self.win.properties
+        b = self.win.builder
+        i = b.indexOf(panel)
+        if i >= 0 and b.currentIndex() != i:
+            # Properties is a tab of the left panel (SolidWorks' order):
+            # click its tab first, as a person would
+            bar = b.tabBar()
+            self.click(bar, bar.tabRect(i).center())
+            QTest.qWait(150)
         key = str(step.get("field") or "")
         editors = getattr(panel, "_editors", {})
         editor = editors.get(key)

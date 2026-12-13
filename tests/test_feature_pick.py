@@ -225,7 +225,7 @@ def test_the_bottom_bar_stays_while_the_toggles_show(win):
     win.view3d.cancel_pick()
 
 
-def test_sketch_mode_shows_the_toggles_with_planes_on(win):
+def test_sketch_mode_shows_the_toggles_planes_only_when_empty(win):
     from khervecad import normal_to
     win.builder.active_tree().clearSelection()
     normal_to.create(win)
@@ -233,7 +233,9 @@ def test_sketch_mode_shows_the_toggles_with_planes_on(win):
     assert pick and pick["kind"] == feature_pick.SKETCH
     assert pick["label"] == "Sketch Mode"
     bar = feature_pick.bars(win)["view3d"]
-    assert bar.isVisible() and bar.buttons["planes"].isChecked()
+    empty = not pick["parts"] and not pick["items"]
+    assert bar.isVisible()
+    assert bar.buttons["planes"].isChecked() == empty   # off by a part
     assert bar.buttons["2d"].isChecked()
     win.view3d.cancel_pick()
     feature_pick.toggled(win, "planes", False)
@@ -263,6 +265,7 @@ def test_sketch_mode_on_a_plane_turns_to_it(win, monkeypatch):
     monkeypatch.setattr(normal_to, "turn_to",
                         lambda w, plane, *a, **k: turned.append(plane))
     feature_pick.start(win, feature_pick.SKETCH)
+    feature_pick.toggled(win, "planes", True)
     monkeypatch.setattr(plane_pick, "hit", lambda w, pos: "Top (XY)")
     from PyQt5.QtCore import QPoint
     win._feature_pick["pos"] = QPoint(5, 5)

@@ -273,7 +273,10 @@ def start(window, kind):
     # planes off for a Boss / Cut (the user); on for Sketch Mode, where
     # they were the whole choice — and whenever there is nothing else
     # a Rib is sketched on a plane through the part: planes on for it
-    st["planes"] = kind in (SKETCH, "rib") or (not parts and not items)
+    # Sketch Mode too since 2026-12-13 (the user: "planes off, so we can
+    # click the faces"): the Planes toggle or the tree's plane rows
+    # bring them; only an empty document shows them, having nothing else
+    st["planes"] = not parts and not items
     window._feature_pick = dict(kind=kind, label=label, parts=parts,
                                 sketches=sketches, items=items,
                                 regions_ok=regions_ok)
