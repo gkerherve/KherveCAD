@@ -123,7 +123,7 @@ _NEUTRAL_SETTINGS = ("render_stage", "render_style", "render_bg",
                      "options/standard", "options/stl_y_up",
                      "options/undo_limit",
                      "render_projection", "render_cavity", "render_edges",
-                     "render_scale_bar", "render_grid", "render_axes",
+                     "render_scale_bar", "render_scale_bar_v2", "render_grid", "render_axes",
                      "code_wrap",
                      # the Blueprint remembers the title block's material,
                      # company and author: a test choosing Aluminium once
@@ -146,7 +146,7 @@ _NEUTRAL_SETTINGS = ("render_stage", "render_style", "render_bg",
                      "sketch/corner_views")
 
 #: looks that default to on, held off for the session instead of removed
-_NEUTRAL_OFF = ("render_stage", "render_edges", "render_scale_bar")
+_NEUTRAL_OFF = ("render_stage", "render_edges", "render_scale_bar", "render_scale_bar_v2")
 
 
 @pytest.fixture(autouse=True)

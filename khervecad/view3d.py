@@ -341,7 +341,7 @@ class View3D(QWidget):
         self.overlay = settings.value("render_overlay", False, type=bool)
         #: a scale bar in the document's unit, true at the orbit centre
         #: (scalebar.py); the main window keeps `unit` in step
-        self.scale_bar = settings.value("render_scale_bar", True, type=bool)
+        self.scale_bar = settings.value("render_scale_bar_v2", False, type=bool)  # off by default: Smart Dimensions say the sizes (2026-12-13, the user)
         #: the ground grid under the model (off by default: the user did
         #: not want square lines in the 3D view)
         self.grid = settings.value("render_grid", True, type=bool)
@@ -565,7 +565,7 @@ class View3D(QWidget):
     def set_scale_bar(self, on: bool):
         """Show the scale bar (scalebar.py); persisted."""
         self.scale_bar = bool(on)
-        QSettings(*_SETTINGS).setValue("render_scale_bar", self.scale_bar)
+        QSettings(*_SETTINGS).setValue("render_scale_bar_v2", self.scale_bar)
         self.look_toggled.emit("scale_bar", self.scale_bar)
         self.update()
 
