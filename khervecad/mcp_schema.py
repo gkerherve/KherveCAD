@@ -1220,6 +1220,21 @@ TOOLS = [
         }, ["changes"]),
     },
     {
+        "name": "replay_build",
+        "description": (
+            "Show the part put together on screen PIECE BY PIECE: every "
+            "piece of the scope (body, each cut, each fillet, each loop) "
+            "is hidden, then shown one after another, step_ms apart. Call "
+            "it right after an apply_code in fast mode so the user sees "
+            "the build grow instead of the whole part appearing at once. "
+            "The document is not changed (no undo step). stop: true ends "
+            "a running replay."),
+        "input_schema": {"type": "object", "properties": {
+            "step_ms": {"type": "integer", "minimum": 100,
+                        "maximum": 10000},
+            "stop": {"type": "boolean"}}},
+    },
+    {
         "name": "play_motion",
         "description": (
             "Set the model MOVING in front of the user: press the "

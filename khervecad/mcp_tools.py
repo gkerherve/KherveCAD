@@ -2344,6 +2344,15 @@ class McpToolExecutor:
 
     # ── Document ────────────────────────────────────────────────
 
+    def _t_replay_build(self, params) -> dict:
+        from . import replay
+        if params.get("stop"):
+            replay.stop(self._w)
+            return {"stopped": True}
+        step = int(params.get("step_ms") or replay.STEP_MS)
+        n = replay.start(self._w, step)
+        return {"pieces": n, "seconds": round(n * step / 1000.0, 1)}
+
     def _t_play_motion(self, params) -> dict:
         """The body lives in motion_play (this module is past its
         size)."""

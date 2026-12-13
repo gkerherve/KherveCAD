@@ -535,6 +535,10 @@ body of its difference) or 'up_to' + up_to (an object's name) + \
 up_to_side far / near through set_params — its height then follows the \
 geometry.
 
+FAST MODE, SEEN: after an apply_code the whole part appears at once. When the
+user wants to WATCH it built, call replay_build next: the pieces come back
+one by one (body, cuts, fillets).
+
 Motion — mechanisms, orreries, anything that MOVES:
 - Drive it from ONE annotated document variable, the OpenSCAD \
 Customizer way: `angle = 0;  // [0:5:360]` with a `// description` line \
