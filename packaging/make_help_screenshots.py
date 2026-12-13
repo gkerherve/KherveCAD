@@ -130,10 +130,10 @@ def top_left(widget, win, dx=18, dy=18):
 
 def new_window():
     win = MainWindow()
-    # these shots show the CLASSIC layout (the SolidWorks pictures come
-    # from make_help_mouse_shots.py); the user's saved style is untouched
+    # kCAD is SolidWorks-style only (v1371); the user's saved settings
+    # are untouched
     from khervecad import toolbar_style
-    toolbar_style.apply(win, toolbar_style.CLASSIC, remember=False)
+    toolbar_style.apply(win, "SolidWorks", remember=False)
     win.resize(1440, 900)
     view = win.view3d
     view.style, view.background = "Shaded", "Light"
@@ -225,7 +225,10 @@ def shot_toolbars(win):
     save(win._tools_bar.grab(), "toolbar_tools")
     for key in ("extrude", "transform", "combine", "deform", "character",
                 "logic"):
-        menu = win._op_groups[key].menu()
+        group = win._op_groups.get(key)
+        if group is None:            # not on the SolidWorks ribbon
+            continue
+        menu = group.menu()
         menu.ensurePolished()
         menu.adjustSize()
         save(menu.grab(), f"group_{key}")
