@@ -464,3 +464,40 @@ def test_choose_and_check_take_value(setup):
     fields = out["screen"]["tool_windows"][0]["fields"]
     assert fields["direction"]["now"] == "Symmetric"
     assert fields["reverse"]["check"] is False
+
+
+def test_a_world_click_off_the_part_says_so(setup, monkeypatch):
+    """A Front-plane extrude goes to -y: a click at +y lands on nothing,
+    and the row must say so instead of a silent no-op (2026-12-13)."""
+    from khervecad import sketch_choice
+    monkeypatch.setattr(sketch_choice, "ask_hook", None)
+    _win, ex = setup
+    steps = [{"do": "tab", "name": "Sketch"},
+             {"do": "press", "button": "create_sketch"},
+             {"do": "click", "in": "3d", "plane": "Front"},
+             {"do": "press", "button": "line"}]
+    for p in [(0, 0), (60, 0), (60, 6), (6, 6), (6, 60), (0, 60), (0, 0)]:
+        steps.append({"do": "click", "in": "sketch", "at": list(p)})
+    steps += [{"do": "key", "key": "Escape"},
+              {"do": "press", "button": "create_sketch"},
+              {"do": "tab", "name": "Features"},
+              {"do": "press", "button": "linear_extrude"},
+              {"do": "click", "in": "3d", "world": [30, 0, 3]},
+              {"do": "ok"},
+              {"do": "type", "field": "height", "text": "40"},
+              {"do": "ok"},
+              {"do": "view", "name": "Isometric"}, {"do": "fit"},
+              {"do": "press", "button": "extruded_cut"}]
+    out = ex.execute("mouse_script", {"steps": steps, "speed": 0,
+                                      "picture": False})
+    assert out["completed"], out.get("stopped")
+    off = ex.execute("mouse_script", {"steps": [
+        {"do": "click", "in": "3d", "world": [30, 20, 6]}],
+        "speed": 0, "picture": False})
+    assert any("on no surface" in n
+               for n in off["steps"][0].get("notes", []))
+    on = ex.execute("mouse_script", {"steps": [
+        {"do": "click", "in": "3d", "world": [30, -20, 6],
+         "expect": "changed"}], "speed": 0, "picture": False})
+    assert on["completed"], on.get("stopped")
+    assert not on["steps"][0].get("notes")

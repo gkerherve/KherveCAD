@@ -112,6 +112,32 @@ class ScriptError(Exception):
     pass
 
 
+def _near_triangle(p, a, b, c, tol):
+    """*p* lies within *tol* of triangle abc (its plane, inside it)."""
+    u = [b[i] - a[i] for i in range(3)]
+    v = [c[i] - a[i] for i in range(3)]
+    n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+         u[0] * v[1] - u[1] * v[0]]
+    nn = math.sqrt(sum(k * k for k in n))
+    if nn < 1e-12:
+        return False
+    w = [p[i] - a[i] for i in range(3)]
+    if abs(sum(w[i] * n[i] for i in range(3))) / nn > tol:
+        return False
+    uu = sum(k * k for k in u)
+    vv = sum(k * k for k in v)
+    uv = sum(u[i] * v[i] for i in range(3))
+    wu = sum(w[i] * u[i] for i in range(3))
+    wv = sum(w[i] * v[i] for i in range(3))
+    den = uv * uv - uu * vv
+    if abs(den) < 1e-18:
+        return False
+    s = (uv * wv - vv * wu) / den
+    t = (uv * wu - uu * wv) / den
+    e = tol / math.sqrt(max(uu, vv))
+    return s >= -e and t >= -e and s + t <= 1 + e
+
+
 def _plain(text):
     return str(text or "").replace("&", "").replace("…", "") \
         .replace("...", "").strip().lower()
@@ -656,7 +682,32 @@ class Player:
             raise ScriptError(
                 f"{list(spot)} is hidden behind the part from this side: "
                 "turn the view first ({do: 'view', name: 'Front'})")
+        if step.get("world") is not None:
+            off = self._off_model(v3, [float(c) for c in spot])
+            if off:
+                self.notes.append(off)
         return widget, p
+
+    def _off_model(self, v3, spot):
+        """A sentence when *spot* lies on no surface of the part: the
+        click lands on empty space or something behind (2026-12-13: a
+        Front-plane extrude goes to -y, and clicks at +y on the bracket
+        silently did nothing)."""
+        tris = list(getattr(v3, "model_mesh", None) or
+                    getattr(v3, "mesh", None) or [])
+        if not tris or len(tris) > 60000:
+            return ""
+        tol = 0.05
+        for a, b, c in tris:
+            if _near_triangle(spot, a, b, c, tol):
+                return ""
+        lo = [min(p[i] for t in tris for p in t) for i in range(3)]
+        hi = [max(p[i] for t in tris for p in t) for i in range(3)]
+        span = ", ".join("%s %g to %g" % (n, round(lo[i], 2),
+                                          round(hi[i], 2))
+                         for i, n in enumerate("xyz"))
+        return (f"{list(spot)} is on no surface of the part (it spans "
+                f"{span}): the click may land on empty space")
 
     def _entity_point(self, on):
         """The view pixel of a sketch shape's entity AS IT IS NOW:
