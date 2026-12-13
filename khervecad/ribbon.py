@@ -111,6 +111,30 @@ FEATURE_PRIMITIVES = ["cube", "sphere", "cylinder", "capsule", "ellipsoid",
                       "rounded_box", "polyhedron_solid"]
 
 
+#: SolidWorks' own Features tab, panel by panel (2026-12-13, the user:
+#: "exactly like SolidWorks"): key -> (title, tool keys, large count).
+#: Snap, Combine and Move follow at the end (the user's choice B).
+SW_FEATURES = {
+    "sw_boss": ("Boss/Base", ["linear_extrude", "rotate_extrude", "sweep",
+                              "section_loft", "drag_extrude"], 2),
+    "sw_cut": ("Cut", ["extruded_cut", "hole_wizard", "revolved_cut",
+                       "swept_cut", "lofted_cut", "boundary_cut"], 3),
+    "sw_feat": ("Features", ["fillet", "full_round", "bevel",
+                             "linear_pattern", "circular_pattern",
+                             "fill_pattern", "rib", "draft", "shell",
+                             "wrap", "dome", "curve_deform", "push_pull",
+                             "bisect", "mirror"], 2),
+    "sw_ref": ("Reference Geometry", ["ref_plane_tool", "ref_plane_offset",
+                                      "ref_plane_3pt", "ref_plane_angle",
+                                      "ref_plane_parallel", "ref_axis",
+                                      "ref_axis_planes", "ref_point"], 1),
+    "sw_move": ("Move", ["translate", "rotate", "scale", "gumball"], 0),
+}
+SW_FEATURE_TAB = ["sw_boss", "sw_cut", "sw_feat", "sw_ref", "sw_move",
+                  "snap", "combine"]
+_SW_SOURCES = ["extrude", "cuts", "transform", "finish", "reference"]
+
+
 def tab_order(fusion):
     """The TABS entries in the order the style shows them."""
     if fusion:
@@ -119,8 +143,8 @@ def tab_order(fusion):
     for key, f, w, panels in TABS:
         panels = [p for p in panels if SW_MOVED.get(p, key) == key] + \
             [p for p, to in SW_MOVED.items() if to == key]
-        if key == "features" and "cuts" in panels:
-            panels.insert(panels.index("cuts") + 1, "primitives")
+        if key == "features":
+            panels = list(SW_FEATURE_TAB)
         tabs.append((key, f, w, panels))
     tabs = [t for t in tabs if t[3]]
     by_key = {t[0]: t for t in tabs}
@@ -551,6 +575,14 @@ def _panel_actions(win, key):
                 [fill_pattern_ui.action(win)]) + \
                 list(families[key]) + _panel_actions(win, "_move_tools")[1]
         return language.tr(title), families[key]
+    if key in SW_FEATURES:
+        from .ribbon_flyout import key_of
+        found = {}
+        for src in _SW_SOURCES:
+            for a in _panel_actions(win, src)[1]:
+                found.setdefault(key_of(a), a)
+        title, keys, _n = SW_FEATURES[key]
+        return language.tr(title), [found[k] for k in keys if k in found]
     title = language.tr(EXTRA_PANELS[key])
     if key == "primitives":
         create = {a.data(): a for a in _panel_actions(win, "create")[1]}
@@ -1023,6 +1055,8 @@ class Ribbon(QWidget):
         items = ribbon_flyout.group(actions)
         heads = [ribbon_flyout.key_of(i[0]) for i in items]
         n_large = len(items) if key in ALL_LARGE else 1
+        if key in SW_FEATURES:
+            n_large = SW_FEATURES[key][2]
         if key == "sketch" and len(heads) > 1 and \
                 heads[1] == "con_dimension":
             n_large = 2                  # Sketch and Smart Dimension

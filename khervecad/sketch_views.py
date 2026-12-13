@@ -13,11 +13,12 @@ TIPS = {
                      "Looks straight at the sketch, framed.",
                      ["Click it while a sketch is open."], ""),
     "view_isometric": ("Isometric", "The model seen from a corner, "
-                       "equal angles to the three axes.", [], ""),
+                       "equal angles to the three axes.",
+                       ["Click it: the 3D view turns."], ""),
     "view_dimetric": ("Dimetric", "The model seen with two axes at "
-                      "equal angles.", [], ""),
+                      "equal angles.", ["Click it: the 3D view turns."], ""),
     "view_trimetric": ("Trimetric", "The model seen with three "
-                       "different angles.", [], ""),
+                       "different angles.", ["Click it: the 3D view turns."], ""),
 }
 
 

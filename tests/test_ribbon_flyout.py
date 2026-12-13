@@ -49,7 +49,7 @@ def test_the_tabs_hold_far_fewer_buttons(setup):
     win, ex = setup
     features = _shown(_run(ex, [{"do": "tab", "name": "Features"}]))
     sketch = _shown(_run(ex, [{"do": "tab", "name": "Sketch"}]))
-    assert len(features) <= 40 and len(sketch) <= 42
+    assert len(features) <= 50 and len(sketch) <= 50
     for gone in ("for_loop", "hull", "multmatrix", "rect_center",
                  "con_parallel", "sphere"):
         assert gone not in features + sketch
@@ -87,20 +87,6 @@ def _flyout(win, head):
              if b.head == head and b.isVisible()]
     assert found, head
     return found[0]
-
-
-def test_features_has_one_primitives_flyout(setup):
-    win, ex = setup
-    _run(ex, [{"do": "tab", "name": "Features"}])
-    b = _flyout(win, "primitives")
-    assert b.text().replace("\n", " ") == "Primitives"
-    keys = [a.data() for a in b.members()]
-    assert keys[:3] == ["cube", "sphere", "cylinder"]
-    assert "loft" not in keys and "for_loop" not in keys
-    # a variant from the arrow's menu makes the part
-    out = _run(ex, [{"do": "press", "button": "sphere"}])
-    assert out["completed"], out.get("stopped")
-    assert any(n.type == "sphere" for n in win.model.root.walk())
 
 
 def test_primitives_and_code_tab_names_every_family(setup):

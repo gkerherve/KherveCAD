@@ -55,7 +55,7 @@ FLYOUTS = [
     ("dimensions", _DIMENSIONS, "Dimension"),
     # Features tab
     ("linear_extrude", ["linear_extrude", "drag_extrude"], None),
-    ("patterns", ["circular_pattern", "linear_pattern", "fill_pattern"],
+    ("patterns", ["linear_pattern", "circular_pattern", "fill_pattern"],
      None),
     ("move", ["translate", "rotate", "scale", "gumball"], None),
     ("combine", ["union", "difference", "intersection"], "Combine"),
