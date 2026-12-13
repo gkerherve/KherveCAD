@@ -347,3 +347,69 @@ def test_a_circle_trims_between_two_tangent_lines_by_mouse(view):
     ends = {(round(abs(tr.point_at(g, t)[0])), round(tr.point_at(g, t)[1]))
             for t in (0, 1)}
     assert ends == {(14, 40)}
+
+
+def test_a_notch_trimmed_in_a_rectangle_stays_joined(app):
+    """The angle bracket's block: a circle on a rectangle's top edge, its
+    top and the line inside trimmed. Every end that meets another must
+    keep a Coincident, or the next dimension tears the outline apart."""
+    from khervecad import sketch_constraints as sc
+    m = DocumentModel()
+    g = m.add_node("union", {})
+    pts = [(0, 0), (40, 0), (40, 28), (0, 28)]
+    sides = [m.add_node("line", dict(x1=a[0], y1=a[1], x2=b[0], y2=b[1],
+                                     width=0.2), parent=g, name="S%d" % i)
+             for i, (a, b) in enumerate(zip(pts, pts[1:] + pts[:1]))]
+    for i in range(4):
+        sc.add(m, g, "coincident", ["%d.p2" % i, "%d.p1" % ((i + 1) % 4)])
+    sc.add(m, g, "horizontal", ["2.l"])
+    c = m.add_node("circle", dict(x=20, y=28, radius=12), parent=g)
+    sc.add(m, g, "midpoint", ["4.c", "2.l"])   # drawn on the side's middle
+    assert tr.trim_piece(m, c, (20, 40)) == "opened"
+    assert tr.trim_piece(m, sides[2], (24, 28)) == "split"
+    ends = []
+    for i, n in enumerate(g.children):
+        if n.type == "line":
+            ends += [("%d.p1" % i, (n.params["x1"], n.params["y1"])),
+                     ("%d.p2" % i, (n.params["x2"], n.params["y2"]))]
+    rows = {tuple(sorted(r["refs"])) for r in sc.rows(g)
+            if r["kind"] == "coincident"}
+    joins = [(a, b) for k, (a, pa) in enumerate(ends)
+             for b, pb in ends[k + 1:]
+             if a.split(".")[0] != b.split(".")[0]
+             and math.dist(pa, pb) < 1e-6]
+    assert len(joins) == 6
+    missing = [j for j in joins if tuple(sorted(j)) not in rows]
+    assert not missing, missing
+    flat = {r["refs"][0] for r in sc.rows(g) if r["kind"] == "horizontal"}
+    assert flat == {"2.l", "3.l"}         # both pieces of the top stay level
+    arc = [n for n in g.children if n.params.get("bulge")][0].params
+    assert (arc["x1"], arc["x2"]) in ((8, 32), (32, 8))   # not pulled to a piece's middle
+
+
+def test_a_trim_leaves_no_hair_stub_at_an_end(app):
+    """A slot's end: the circle meets the line 0.01 mm from its ends —
+    the whole line goes, no 0.01 mm stubs left to spoil the region."""
+    m = DocumentModel()
+    m.add_node("circle", dict(x=28, y=-8, radius=8))
+    line = _line(m, (28, 0), (28, -16.01), "L")
+    assert tr.trim_piece(m, line, (28, -13)) == "deleted"
+
+
+def test_ends_a_hair_apart_are_joined_after_trims(app):
+    """The slot: its circle's centre snapped 0.005 mm off, so the arc's
+    ends sat 0.01 mm from the sides' ends — they must still be joined."""
+    from khervecad import sketch_constraints as sc
+    m = DocumentModel()
+    g = m.add_node("union", {})
+    pts = [(28, -16.01), (48, -16.01), (48, 0), (28, 0)]
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        m.add_node("line", dict(x1=a[0], y1=a[1], x2=b[0], y2=b[1],
+                                width=0.2), parent=g)
+    c = m.add_node("circle", dict(x=28, y=-8.005, radius=8), parent=g)
+    tr.trim_piece(m, c, (36, -8))
+    tr.trim_piece(m, g.children[3], (28, -12))
+    rows = [r for r in sc.rows(g) if r["kind"] == "coincident"]
+    arc = [i for i, n in enumerate(g.children) if n.params.get("bulge")][0]
+    assert sum(any(x.startswith("%d." % arc) for x in r["refs"])
+               for r in rows) == 2

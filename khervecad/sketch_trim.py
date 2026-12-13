@@ -661,6 +661,16 @@ def _set_arc(params, a, b, sweep):
 
 
 def trim_piece(model, node, click):
+    parent = node.parent
+    out = _trim_piece(model, node, click)
+    try:
+        _tie_all(model, parent)
+    except Exception:                       # pragma: no cover
+        pass
+    return out
+
+
+def _trim_piece(model, node, click):
     """Remove the piece of *node* (line, arc, circle) under *click*.
     A circle keeps the rest as an open ARC (a line with a bulge, whose
     centre and size the relations and dimensions still reach). Returns
@@ -672,6 +682,11 @@ def trim_piece(model, node, click):
         return "nothing to trim"
     remember(node)
     lo, hi = got
+    if not _closed(cv):
+        # a crossing a hair from an end is the end: no 0.01 mm stub
+        n = max(_length(cv), 1e-9)
+        lo = 0.0 if lo * n < STUB else lo
+        hi = 1.0 if (1.0 - hi) * n < STUB else hi
     if _closed(cv):
         span = hi - lo
         if span >= 1.0 - 1e-9:
@@ -694,17 +709,7 @@ def trim_piece(model, node, click):
         # fact of the moment a fillet would then have to undo), or a later
         # dimension (a new radius, a distance to its centre) pulls the arc
         # off its lines (Exercise 170's lug)
-        try:
-            from . import sketch_constraints as sc
-            from . import sketch_touch
-            for kind, refs in sketch_touch.found(node.parent, node):
-                if kind == "coincident":
-                    try:
-                        sc.add(model, node.parent, kind, refs)
-                    except (ValueError, KeyError):
-                        pass
-        except Exception:                   # pragma: no cover
-            pass
+        _tie(model, node)
         return "opened"
     if lo <= 1e-9 and hi >= 1 - 1e-9:
         model.remove_node(node)
@@ -718,33 +723,122 @@ def trim_piece(model, node, click):
     # the end(s) that move let go of what held them there (a corner's
     # Coincident dragged the user's whole rectangle along), and a size
     # set on the line no longer holds
-    _release(node, start=lo <= 1e-9, end=hi >= 1 - 1e-9 or
-             (lo > 1e-9 and hi < 1 - 1e-9))
+    if lo > 1e-9 and hi < 1 - 1e-9:
+        return _split(model, node, cv, part, lo, hi)
+    _release(node, start=lo <= 1e-9, end=hi >= 1 - 1e-9)
     if lo <= 1e-9:
         s, e, sw = part(hi, 1.0)
     elif hi >= 1 - 1e-9:
         s, e, sw = part(0.0, lo)
-    else:
-        s, e, sw = part(0.0, lo)
-        s2, e2, sw2 = part(hi, 1.0)
-        twin = sm._insert(model, "line", dict(p), node)
-        if cv[0] == "arc":
-            _set_arc(twin.params, s2, e2, sw2)
-        else:
-            twin.params.update(x1=round(s2[0], 6), y1=round(s2[1], 6),
-                               x2=round(e2[0], 6), y2=round(e2[1], 6))
-        _apply(p, s, e, sw, cv)
-        model.node_changed.emit(node)
-        model.node_changed.emit(twin)
-        return "split"
     _apply(p, s, e, sw, cv)
     model.node_changed.emit(node)
+    _tie(model, node)
     return "shortened"
+
+
+def _split(model, node, cv, part, lo, hi):
+    """Cut the middle out of *node*: it keeps its start, a new twin line
+    takes its end — and the end's relations (a rectangle's corner)."""
+    from . import sketch_modify as sm
+    from . import sketch_constraints as sc
+    p = node.params
+    s, e, sw = part(0.0, lo)
+    s2, e2, sw2 = part(hi, 1.0)
+    twin = sm._insert(model, "line", dict(p), node)
+    parent = node.parent
+    i = str(parent.children.index(node))
+    j = str(parent.children.index(twin))
+    moved = [dict(r, refs=[j + ".p2" if x == i + ".p2" else x
+                           for x in r.get("refs") or []])
+             for r in sc.rows(parent)
+             if i + ".p2" in (r.get("refs") or [])
+             and r.get("kind") not in _SIZED]
+    moved += [dict(r, refs=[j + ".l"]) for r in sc.rows(parent)
+              if r.get("kind") in ("horizontal", "vertical")
+              and (r.get("refs") or []) == [i + ".l"]]
+    _release(node, start=False, end=True)
+    if moved:
+        parent.params[sc.KEY] = list(sc.rows(parent)) + moved
+    if cv[0] == "arc":
+        _set_arc(twin.params, s2, e2, sw2)
+    else:
+        twin.params.update(x1=round(s2[0], 6), y1=round(s2[1], 6),
+                           x2=round(e2[0], 6), y2=round(e2[1], 6))
+    _apply(p, s, e, sw, cv)
+    model.node_changed.emit(node)
+    model.node_changed.emit(twin)
+    _tie(model, node)
+    _tie(model, twin)
+    return "split"
+
+
+def _tie(model, node):
+    """Coincident wherever a trimmed piece's end now sits on another
+    shape's end (an arc's end on the line that cut it): without it a
+    later dimension pulls them apart (Exercise 170's lug, Exercise 12's
+    notch)."""
+    try:
+        from . import sketch_constraints as sc
+        from . import sketch_touch
+        for kind, refs in sketch_touch.found(node.parent, node):
+            if kind == "coincident":
+                try:
+                    sc.add(model, node.parent, kind, refs)
+                except (ValueError, KeyError):
+                    pass
+    except Exception:                       # pragma: no cover
+        pass
+
+
+def _tie_all(model, parent):
+    """Coincident between any two curve ends of *parent* within STUB of
+    each other and not yet joined (a snap a hair off, a piece deleted
+    that stood between them)."""
+    from . import sketch_constraints as sc
+    if parent is None:
+        return
+    ends = []
+    for n in parent.children:
+        if n.type != "line" or n.params.get("modifier") == "%":
+            continue
+        for e in ("p1", "p2"):
+            try:
+                ends.append((n, e, sc._point(n, e, {})))
+            except (KeyError, ValueError, TypeError):
+                pass
+    have = {tuple(sorted(r.get("refs") or [])) for r in sc.rows(parent)
+            if r.get("kind") == "coincident"}
+    pairs = []                    # all found first: each add re-solves
+    for k, (a, ea, pa) in enumerate(ends):
+        for b, eb, pb in ends[k + 1:]:
+            if a is b or math.dist(pa, pb) > STUB:
+                continue
+            refs = [sc.ref_of(parent, a, ea), sc.ref_of(parent, b, eb)]
+            if tuple(sorted(refs)) not in have:
+                pairs.append(refs)
+                have.add(tuple(sorted(refs)))
+    for refs in pairs:
+        try:
+            sc.add(model, parent, "coincident", refs)
+        except (ValueError, KeyError):
+            pass
 
 
 #: dimensions a trimmed line no longer keeps (its length changed)
 _SIZED = ("length", "distance", "hdistance", "vdistance", "equal",
-          "arc_length", "radius", "diameter")
+          "arc_length", "radius", "diameter", "midpoint", "symmetric")
+
+
+#: mm: a piece shorter than this left by a trim is no piece
+STUB = 0.05
+
+
+def _length(cv):
+    a, b = point_at(cv, 0.0), point_at(cv, 1.0)
+    if cv[0] == "arc":
+        steps = [point_at(cv, k / 16) for k in range(17)]
+        return sum(math.dist(p, q) for p, q in zip(steps, steps[1:]))
+    return math.dist(a, b)
 
 
 def _release(node, start, end):
