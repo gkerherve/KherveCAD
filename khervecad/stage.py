@@ -361,6 +361,12 @@ class Stage:
 
         painter.save()
         antialias = painter.testRenderHint(QPainter.Antialiasing)
+        # SolidWorks' look: no floor and no lit disc, the shadow alone
+        # on the plain background (2026-12-13, the user: the lit floor
+        # read as a sun)
+        shadow_only = not getattr(view, "floor_shown", True)
+        if shadow_only:
+            clipped = True
         if not clipped:
             self._draw_side(painter, top, bottom, side_c, light, eye,
                             forward, ortho, cx, cy, radius, z0)
@@ -369,7 +375,9 @@ class Stage:
         disc.addEllipse(QPointF(cx, cy), floor, floor)
         disc = homography.map(disc)               # near-clipped by Qt
         painter.setPen(Qt.NoPen)
-        if INFINITE:
+        if shadow_only:
+            pass
+        elif INFINITE:
             painter.setBrush(self._light_gradient(view, eye, right, up,
                                                   forward, cx, cy, z0,
                                                   radius * 2.0, light,

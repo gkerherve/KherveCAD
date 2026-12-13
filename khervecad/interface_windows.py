@@ -332,6 +332,12 @@ def style_views(win, style, dark):
     # SolidWorks: a small triad in the corner, not axes on the part, and
     # no "OpenSCAD — n triangles" line (2026-12-13, the user)
     view.corner_triad = style == "SolidWorks"
+    view.floor_shown = style != "SolidWorks"
+    if style == "SolidWorks" and not settings.value("render_bg_sw_plain"):
+        # once: SolidWorks' own gradient wins over a background chosen
+        # before (2026-12-13, the user: "a SolidWorks theme, no scene")
+        settings.remove("render_bg_style/SolidWorks")
+        settings.setValue("render_bg_sw_plain", True)
     chosen = settings.value("render_bg_style/" + str(style), "")
     if chosen and chosen in view3d.BACKGROUNDS and chosen != style:
         # the user picked a background in this style: keep it

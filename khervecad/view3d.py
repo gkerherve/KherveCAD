@@ -652,6 +652,9 @@ class View3D(QWidget):
     #: SolidWorks' look: the X / Y / Z triad in the bottom-left corner
     #: instead of axes at the origin, and no source / triangles line
     corner_triad = False
+    #: the platform's floor under the shadow (off in SolidWorks' look:
+    #: the shadow lies on the plain background)
+    floor_shown = True
     _transparent = False
 
     def set_view(self, name: str, animate: bool = True):
