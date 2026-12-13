@@ -1363,10 +1363,9 @@ class View3D(QWidget):
             return
         if len(verts) > 3000:                     # sample: fit is exact
             verts = verts[::len(verts) // 3000]   # enough at this scale
-        # frame the platform too — but only from above: from below it is
-        # not drawn, and framing it left the model small in the middle
-        if whole and self.stage and self.pitch > 0:
-            verts = verts + self._stage_obj().rim_points(self.mesh)
+        # the platform is NOT framed (2026-12-13, the user: "the 3D views
+        # are always too high"): its rim reaches far below and in front,
+        # so centring on it put the part in the top third of the view
         xs = [v[0] for v in verts]
         ys = [v[1] for v in verts]
         zs = [v[2] for v in verts]

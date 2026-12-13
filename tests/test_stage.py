@@ -115,6 +115,7 @@ def test_shadow_falls_below_right_of_a_floating_cube(app):
     # a tiny block at z = 0 sets the platform's height
     mesh = _box(-30, -30, 0, 2) + _box(-10, -10, 30, 20)
     on = _view(mesh, True)
+    on.distance *= 2.0      # fit frames the part, not the platform: step back
     eye, right, up, forward = on._camera()
     lx, ly, lz = stage.light_dir(right, forward)
     # where the middle of the cube (z = 40) lands along the light
@@ -214,3 +215,15 @@ def test_the_lighting_bar_lights_the_floor(app):
     turned = stage.bar_light(view, stage.light_dir(right, forward))
     assert abs(lit[0] * turned[0] + lit[1] * turned[1]) < 0.05  # 90°
     assert _image(view) != base                    # the shadow moved
+
+
+def test_fit_centres_the_part_not_the_platform(app):
+    """With the platform on, fit puts the PART in the middle of the view
+    (framing the platform's rim left it in the top third)."""
+    view = _view(_box(-40, -40, 0, 80), True)
+    view.fit()
+    eye, right, up, forward = view._camera()
+    ys = [view._project(eye, right, up, forward, (x, y, z))[1]
+          for x in (-40, 40) for y in (-40, 40) for z in (0, 80)]
+    mid = (min(ys) + max(ys)) / 2
+    assert abs(mid - view.height() / 2) < view.height() * 0.05
