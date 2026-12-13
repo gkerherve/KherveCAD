@@ -1026,7 +1026,17 @@ def last_sketch(window):
     point copied in for a dimension, a centerline) do not count and are
     not extruded; two free sketches still ask which."""
     from .sketch_tools2 import is_construction
-    shapes = [n for n in free_shapes(window) if not is_construction(n)]
+    shapes = []
+    for n in free_shapes(window):
+        if is_construction(n):
+            continue
+        # a shape copied round by a sketch pattern is the PATTERN (the
+        # flange's six holes cut as one — Exercise 15)
+        up = n
+        while up.parent is not None and _in_pattern(up.parent):
+            up = up.parent
+        if up not in shapes:
+            shapes.append(up)
     parents = {id(n.parent) for n in shapes}
     if len(parents) != 1:
         return []
@@ -1035,6 +1045,8 @@ def last_sketch(window):
     drawn = getattr(window, "_last_drawn", None)
     if drawn is None:
         return []
+    while drawn.parent is not None and _in_pattern(drawn.parent):
+        drawn = drawn.parent
     if drawn.parent is None or id(drawn.parent) not in parents:
         # an undo rebuilt the tree (new nodes): the same shape by name
         name = getattr(drawn, "name", None)

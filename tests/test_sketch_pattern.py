@@ -239,3 +239,31 @@ def test_history_shows_one_pattern_row_with_its_shape(app):
         tree_history.set_enabled(False)
         win._dirty = False
         win.close()
+
+
+def test_the_sketch_just_left_includes_its_pattern(app):
+    """Exercise 15: Circular Sketch Pattern of a hole, then Extruded Cut
+    right away — the sketch just left must be the pattern (six holes),
+    not the first hole alone."""
+    from khervecad import face_sketch, sketch_regions
+    from khervecad.mainwindow import MainWindow
+    from khervecad.mcp_tools import McpToolExecutor
+    win = MainWindow()
+    try:
+        McpToolExecutor(win).execute("apply_code", {
+            "code": "translate([-30, -30, 0]) cube([60, 60, 10]); "
+                    "// Block\n"})
+        QApplication.processEvents()
+        m = win.model
+        part = next(c for c in m.root.children if c.visible
+                    and c.type not in ("assign", "variables"))
+        group = face_sketch.make(win, part, (0, 0, 10), (0, 0, 1),
+                                 open_2d=False)
+        hole = m.add_node("circle", dict(x=20, y=0, radius=2), parent=group)
+        loop, _skip = SP.make(m, SP.new_state(SP.CIRCULAR, [hole]))
+        win._last_drawn = hole
+        got = sketch_regions.last_sketch(win)
+        assert got == [loop]
+    finally:
+        win._dirty = False
+        win.close()
