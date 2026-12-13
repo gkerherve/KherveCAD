@@ -248,6 +248,9 @@ class MainWindow(QMainWindow):
         toolguide.install(self)
         # Fusion / SolidWorks look (View ▸ Interface Style): toolbars,
         # menus, windows — after the menus and their hover help exist
+        # the left panel and the right task pane in SolidWorks' order
+        from . import side_panel
+        side_panel.apply(self)
         from . import toolbar_style
         if toolbar_style.saved() != toolbar_style.CLASSIC:
             toolbar_style.apply(self, remember=False)
@@ -1898,7 +1901,7 @@ class MainWindow(QMainWindow):
                     where=where, count=len(groups), found=found), 8000)
             return
         if scope is None:
-            self.builder.setCurrentIndex(0)      # the assembly view
+            self.builder.setCurrentWidget(self.builder._main_page)
         labeler = self._snap_labeler()
         self.statusBar().showMessage(
             language.tr(

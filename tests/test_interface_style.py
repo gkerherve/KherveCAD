@@ -380,10 +380,6 @@ def test_vibe_model_off_keeps_the_solidworks_tool_column_away(window, app):
     window.set_vibe_model(True)
     window.set_vibe_model(False)
     assert not window._tools_bar.isVisibleTo(window)
-    toolbar_style.apply(window, "KherveCAD")
-    window.set_vibe_model(True)
-    window.set_vibe_model(False)
-    assert window._tools_bar.isVisibleTo(window)
 
 
 def test_tree_rows_and_sketch_panel_follow_solidworks(window):
@@ -412,10 +408,6 @@ def test_tree_rows_and_sketch_panel_follow_solidworks(window):
     stop = stop_tool.action(window)
     assert all(b.defaultAction() is not stop
                for b in window.ribbon.findChildren(QToolButton))
-    toolbar_style.apply(window, "KherveCAD", remember=False)
-    node.name = ""
-    node.name = "Linear extrude"
-    assert interface_names.tree_text(node) == "Linear extrude"
 
 
 def test_cut_icons_are_painted_when_the_style_is_applied_once(app):

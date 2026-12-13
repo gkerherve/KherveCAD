@@ -115,16 +115,37 @@ def state(model):
 # ------------------------------------------------------------------ UI
 def open_window(win):
     """Tools ▸ Configurations…: the list, Apply, Save current as…,
-    Update, Delete."""
-    from PyQt5.QtWidgets import (QDialog, QHBoxLayout, QInputDialog,
-                                 QLabel, QListWidget, QMessageBox,
-                                 QPushButton, QVBoxLayout)
+    Update, Delete — the same page as the panel's Configurations tab."""
+    from PyQt5.QtWidgets import QDialog, QVBoxLayout
     from . import language
     dlg = getattr(win, "_configurations_window", None)
     if dlg is None:
         dlg = QDialog(win)
         dlg.setWindowTitle(language.tr("Configurations"))
+        body = page(win, dlg, closable=True)
+        QVBoxLayout(dlg).addWidget(body)
+        dlg.list, dlg.status, dlg.detail = body.list, body.status, \
+            body.detail
+        win._configurations_window = dlg
+    dlg.fill()
+    dlg.show()
+    dlg.raise_()
+    return dlg
+
+
+def page(win, owner=None, closable=False):
+    """The configurations list as a widget: the window's body, and the
+    left panel's Configurations tab (SolidWorks' ConfigurationManager,
+    2026-12-13). *owner* gets ``fill`` (it is the page when None)."""
+    from PyQt5.QtWidgets import (QHBoxLayout, QInputDialog, QLabel,
+                                 QListWidget, QMessageBox, QPushButton,
+                                 QVBoxLayout, QWidget)
+    from . import language
+    dlg = QWidget()
+    owner = owner or dlg
+    if True:
         lay = QVBoxLayout(dlg)
+        lay.setContentsMargins(4, 4, 4, 4)
         dlg.status = QLabel()
         dlg.status.setWordWrap(True)
         dlg.list = QListWidget()
@@ -133,12 +154,14 @@ def open_window(win):
         lay.addWidget(dlg.status)
         lay.addWidget(dlg.list)
         lay.addWidget(dlg.detail)
-        row = QHBoxLayout()
+        row = QVBoxLayout() if not closable else QHBoxLayout()
         lay.addLayout(row)
         buttons = {}
-        for key, text in (("apply", "Apply"), ("new", "Save current as…"),
-                          ("update", "Update from current"),
-                          ("delete", "Delete"), ("close", "Close")):
+        keys = (("apply", "Apply"), ("new", "Save current as…"),
+                ("update", "Update from current"), ("delete", "Delete"))
+        if closable:
+            keys += (("close", "Close"),)
+        for key, text in keys:
             b = QPushButton(language.tr(text))
             row.addWidget(b)
             buttons[key] = b
@@ -177,13 +200,13 @@ def open_window(win):
             try:
                 fn()
             except ValueError as exc:
-                QMessageBox.warning(dlg, language.tr("Configurations"),
+                QMessageBox.warning(owner, language.tr("Configurations"),
                                     str(exc))
             fill()
 
         def new():
             text, ok = QInputDialog.getText(
-                dlg, language.tr("New configuration"),
+                owner, language.tr("New configuration"),
                 language.tr("Name:"))
             if ok and text.strip():
                 do(lambda: save(win.model, text.strip()))
@@ -196,10 +219,16 @@ def open_window(win):
             lambda: name() and do(lambda: save(win.model, name())))
         buttons["delete"].clicked.connect(
             lambda: name() and do(lambda: remove(win.model, name())))
-        buttons["close"].clicked.connect(dlg.close)
+        if closable:
+            buttons["close"].clicked.connect(owner.close)
         dlg.fill = fill
-        win._configurations_window = dlg
-    dlg.fill()
-    dlg.show()
-    dlg.raise_()
+        owner.fill = fill
+        def changed():
+            try:
+                if dlg.isVisible():
+                    fill()
+            except RuntimeError:          # the page is gone
+                pass
+        win.model.structure_changed.connect(changed)
+    fill()
     return dlg

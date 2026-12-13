@@ -2229,7 +2229,10 @@ class BuilderPanel(QTabWidget):
         if os.environ.get("KHERVECAD_START_MAIN"):
             return
         self.object_tab.set_active(None)
-        self.setCurrentWidget(self.worktree)
+        if self.indexOf(self.worktree) >= 0:
+            self.setCurrentWidget(self.worktree)
+        else:                     # the file explorer is in the task pane
+            self.setCurrentWidget(self.object_tab)
 
     def set_history(self, on):
         """Structure / History for both trees (remembered)."""

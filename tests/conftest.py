@@ -176,6 +176,9 @@ def _fresh_blueprint_settings():
     settings.setValue("sketch/corner_views", True)
     # the Origin / planes rows over the tree: older tests read row 0
     settings.setValue("tree/planes", False)
+    # Structure, not History: users start in History (SolidWorks), the
+    # older tests read the structure rows
+    settings.setValue("tree/history", False)
     # the interface's NAMES (Boss-Extrude...) are a module global the
     # last SolidWorks window left set: a later History test read them
     from khervecad import interface_names

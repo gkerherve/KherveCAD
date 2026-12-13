@@ -243,13 +243,28 @@ TAB_KEYS = ["tab_worktree", "tab_main", "tab_object", "tab_collections", "tab_va
             "tab_code"]
 
 
-def _tab_icon(i, style, ink):
-    """Tab *i*'s painted icon in *style*, else its glyph in *ink*."""
+#: glyphs for the pages side_panel added (no painted drawing yet)
+KEY_ICONS = {"tab_properties": "mdi.format-list-bulleted-square",
+             "tab_configurations": "mdi.file-tree",
+             "tab_object": "mdi.cube-outline",
+             "tab_main": "mdi.file-tree-outline",
+             "tab_collections": "mdi.palette-swatch-outline",
+             "tab_variables": "mdi.variable", "tab_code": "mdi.code-braces",
+             "tab_worktree": "mdi.folder-open-outline"}
+
+
+def _tab_icon(i, style, ink, key=None):
+    """Tab *i*'s (or the page *key*'s) painted icon in *style*, else its
+    glyph in *ink*."""
     from . import icons_cad
-    if i < len(TAB_KEYS):
-        painted = icons_cad.icon(TAB_KEYS[i], style)
+    if key is None and i < len(TAB_KEYS):
+        key = TAB_KEYS[i]
+    if key:
+        painted = icons_cad.icon(key, style)
         if painted is not None:
             return painted
+        if key in KEY_ICONS:
+            return icons.icon(KEY_ICONS[key], ink)
     glyph = TAB_ICONS[i] if i < len(TAB_ICONS) else "mdi.circle"
     return icons.icon(glyph, ink)
 
@@ -273,7 +288,9 @@ def style_panel(win, style):
         if i >= panel.count():
             break
         if style == "SolidWorks":
-            panel.setTabIcon(i, _tab_icon(i, "SolidWorks", "#2f5f99"))
+            panel.setTabIcon(i, _tab_icon(
+                i, "SolidWorks", "#2f5f99",
+                panel.widget(i).property("kc_tab_key")))
             panel.setTabText(i, "")
             if not panel.tabToolTip(i):
                 panel.setTabToolTip(i, text.replace("&", ""))
@@ -288,12 +305,13 @@ def style_panel(win, style):
             panel.setTabText(i, text)
     # icon tabs need little padding: at the text tabs' 9 px a side four
     # icons did not fit the 250 px column beside the ⋯ button
-    pad = "3px 5px" if style in ("SolidWorks", "Fusion") else "4px 9px"
+    # seven pages since the SolidWorks panel (side_panel): tighter
+    pad = "3px 3px" if style in ("SolidWorks", "Fusion") else "4px 9px"
     panel.setStyleSheet("QTabWidget::tab-bar { alignment: left; } "
                         "QTabBar::tab { padding: %s; }" % pad)
     if style in ("SolidWorks", "Fusion"):
         from PyQt5.QtCore import QSize
-        panel.setIconSize(QSize(22, 22))
+        panel.setIconSize(QSize(18, 18))
     if style == "Fusion":
         from . import browser_tabs
         caption = browser_tabs.caption_button(panel)

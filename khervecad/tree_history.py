@@ -60,7 +60,8 @@ FOLDERS = ("union", "variables")
 def enabled():
     try:
         from PyQt5.QtCore import QSettings
-        return QSettings("Kherve", "KherveCAD").value(SETTING, False,
+        # History by default: SolidWorks' FeatureManager (2026-12-13)
+        return QSettings("Kherve", "KherveCAD").value(SETTING, True,
                                                       type=bool)
     except Exception:                          # pragma: no cover
         return False
@@ -92,7 +93,13 @@ def build_fixed(tree):
     def row(parent, text, glyph, role, tip):
         item = QTreeWidgetItem(parent)
         item.setText(0, language.tr(text))
-        item.setIcon(0, icons.icon(glyph))
+        item.setIcon(0, icons.icon(glyph, "#2f5f99"))
+        key = FIXED_ICONS.get(role.split(":")[0])
+        if key:
+            from . import icons_cad
+            painted = icons_cad.icon(key, "SolidWorks")
+            if painted is not None:
+                item.setIcon(0, painted)
         item.setData(0, ROLE_FIXED, role)
         item.setToolTip(0, language.tr(tip))
         item.setFlags((item.flags() | Qt.ItemIsSelectable)
@@ -417,12 +424,44 @@ def _label(node, counts):
     return shown
 
 
+#: SolidWorks-like coloured icons per History row (2026-12-13, the user):
+#: the feature's own ribbon drawing (icons_cad), by the row's first word
+ROW_ICONS = (("Cut-Extrude", "extruded_cut"), ("Cut-Revolve", "revolved_cut"),
+             ("Boss-Extrude", "linear_extrude"), ("Revolve", "rotate_extrude"),
+             ("Fillet", "fillet"), ("Chamfer", "sk_chamfer"),
+             ("Mirror", "mirror"), ("Rib", "rib"),
+             ("CirPattern", "circular_pattern"),
+             ("LPattern", "linear_pattern"), ("Pattern", "pattern"),
+             ("Sweep", "sweep"), ("Loft", "loft"), ("Shell", "shell"),
+             ("Draft", "draft"), ("(-) Sketch", "edit_sketch"),
+             ("Sketch", "edit_sketch"))
+#: the fixed rows' drawings
+FIXED_ICONS = {"plane": "ref_plane_offset", "origin": "ref_axis_planes",
+               "material": "mass_properties", "part": "tab_object",
+               "history": None, "sensors": None, "annotations": None}
+
+
+def row_icon(text):
+    """The painted icon for a History row's text, or None."""
+    from . import icons_cad
+    for word, key in ROW_ICONS:
+        if text.startswith(word):
+            try:
+                return icons_cad.icon(key, "SolidWorks")
+            except Exception:
+                return None
+    return None
+
+
 def _row(tree, node, parent_item, selected, text):
     from PyQt5.QtCore import Qt
     item = tree._new_item(parent_item, node)
     item.setData(0, Qt.UserRole, node.id)
     item.setData(0, ROLE_SHOWN, text)
     tree._decorate(item, node)
+    painted = row_icon(text)
+    if painted is not None:
+        item.setIcon(0, painted)
     item.setText(0, text)
     item.setFlags(item.flags() & ~(Qt.ItemIsDragEnabled
                                    | Qt.ItemIsDropEnabled))

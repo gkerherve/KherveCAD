@@ -54,6 +54,10 @@ def test_white_page_and_no_grid_while_sketching(app, monkeypatch):
         win.resize(1200, 800)
         win.show()
         monkeypatch.setattr(view2d, "_sw_sketching", lambda v: True)
+        from khervecad import sketch_mode
+        sketch_mode.enter(win)            # the 2D sketch on show
+        from PyQt5.QtTest import QTest
+        QTest.qWait(100)
         img = win.view2d.viewport().grab().toImage()
         c = QColor(img.pixel(img.width() // 3, img.height() // 3))
         assert (c.red(), c.green(), c.blue()) == (255, 255, 255)

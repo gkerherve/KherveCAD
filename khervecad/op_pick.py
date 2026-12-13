@@ -85,7 +85,7 @@ def pick_part(window, op):
             # on for ever ("nothing happens" — add a solid, undo, Move).
             # The parts are Main's: go there.
             builder = window.builder
-            builder.setCurrentIndex(0)
+            builder.setCurrentWidget(builder._main_page)
             tree = builder.active_tree()
             tree.select_nodes(chosen)
             if not set(tree.selected_nodes()) & set(chosen):

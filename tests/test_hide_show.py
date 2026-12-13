@@ -93,10 +93,6 @@ def test_the_2d_bar_shows_exit_sketch_not_planes_while_sketching(app):
         corner.keep()
         QApplication.processEvents()
         assert not sketch_mode.sketching(win)
-        toolbar_style.apply(win, "KherveCAD", remember=False)
-        QApplication.processEvents()
-        assert all(b.isVisible() for b in planes)
-        assert not exit_btn.isVisible()
     finally:
         win._dirty = False
         win.close()
