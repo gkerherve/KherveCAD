@@ -5,9 +5,10 @@
 once — "show the assembly without the mouse").
 
 The pieces are the leaves of the part's CSG tree, in program order:
-through unions, groups, Objects and differences (body first, then each
-cut), and through a single-child placement / colour round one of those.
-A loop, an intersection or any other node is one piece. Every piece is
+through unions, groups, Objects, differences (body first, then each
+cut), intersections and loops (each shape of a loop body: every copy
+at once), and through a single-child placement / colour round one of those.
+Any other node is one piece. Every piece is
 hidden, then shown one by one on a timer; the document never changes —
 the visible flags are set without a signal (no undo step, no dirty
 flag) and put back at the end."""
@@ -15,7 +16,8 @@ flag) and put back at the end."""
 from PyQt5.QtCore import QTimer
 
 #: what is opened to find the pieces
-OPEN = {"union", "difference", "component", "variables"}
+OPEN = {"union", "difference", "component", "variables", "for_loop",
+        "intersection"}
 #: a one-child wrapper looked through when it holds one of OPEN
 THROUGH = {"translate", "rotate", "scale", "mirror", "color", "multmatrix"}
 STEP_MS = 700
