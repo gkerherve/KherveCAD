@@ -179,6 +179,7 @@ def _fresh_blueprint_settings():
     # Structure, not History: users start in History (SolidWorks), the
     # older tests read the structure rows
     settings.setValue("tree/history", False)
+    settings.setValue("panel/properties_below", False)
     # the interface's NAMES (Boss-Extrude...) are a module global the
     # last SolidWorks window left set: a later History test read them
     from khervecad import interface_names

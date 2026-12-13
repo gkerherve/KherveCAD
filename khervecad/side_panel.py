@@ -61,11 +61,74 @@ def apply(win):
     if current is not None and b.indexOf(current) >= 0:
         b.setCurrentWidget(current)
     _task_pane(win)
+    _below_button(win)
+    from PyQt5.QtCore import QSettings
+    if QSettings().value("panel/properties_below", False) in \
+            (True, "true", 1, "1"):
+        set_below(win, True)
 
 
 def show_properties(win):
     """Bring the Properties tab forward (a double-click on a row)."""
-    win.builder.setCurrentWidget(win.properties)
+    if not getattr(win, "_props_below", False):
+        win.builder.setCurrentWidget(win.properties)
+
+
+# ------------------------------------- Properties under the tree or a tab
+def _below_button(win):
+    """A small button beside the tab bar's corner: Properties as a tab
+    or under the tree, as before (2026-12-13, the user: "I'm a bit lost
+    without it")."""
+    from PyQt5.QtWidgets import QHBoxLayout
+    from . import icons
+    b = win.builder
+    old = b.cornerWidget(Qt.TopRightCorner)
+    box = QWidget(b)
+    lay = QHBoxLayout(box)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(0)
+    btn = QToolButton(box)
+    btn.setCheckable(True)
+    btn.setAutoRaise(True)
+    btn.setIcon(icons.icon("mdi.dock-bottom"))
+    btn.setToolTip(language.tr("Properties under the tree (click again "
+                               "to make it a tab)"))
+    btn.toggled.connect(lambda on: set_below(win, on, remember=True))
+    lay.addWidget(btn)
+    if old is not None:
+        lay.addWidget(old)
+    b.setCornerWidget(box, Qt.TopRightCorner)
+    box.show()
+    win._props_below_btn = btn
+
+
+def set_below(win, on, remember=False):
+    """Properties under the tree (*on*) or back as the third tab."""
+    from PyQt5.QtWidgets import QSplitter
+    b, props = win.builder, win.properties
+    split = b.parentWidget()
+    if not isinstance(split, QSplitter) or \
+            on == getattr(win, "_props_below", False):
+        return
+    if on:
+        i = b.indexOf(props)
+        if i >= 0:
+            b.removeTab(i)
+        split.insertWidget(1, props)
+        props.show()
+        split.setSizes([480, 400])
+    else:
+        props.setParent(None)
+        b.insertTab(min(2, b.count()), props, language.tr("Properties"))
+    win._props_below = on
+    btn = getattr(win, "_props_below_btn", None)
+    if btn is not None and btn.isChecked() != on:
+        btn.blockSignals(True)
+        btn.setChecked(on)
+        btn.blockSignals(False)
+    if remember:
+        from PyQt5.QtCore import QSettings
+        QSettings().setValue("panel/properties_below", bool(on))
 
 
 # ----------------------------------------------------------- task pane
