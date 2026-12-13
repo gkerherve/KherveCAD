@@ -756,9 +756,8 @@ def test_probe_surface_is_read_only(ex):
 # ── the offscreen fit frames the model, not the platform ───────────
 
 def test_offscreen_fit_frames_the_model_not_the_platform(ex, window):
-    """On screen the fit takes the platform in (the look the user
-    wants); a picture an assistant asks for frames the model alone,
-    which used to sit small in the middle of a big disc."""
+    """Both the screen and a picture frame the model alone (v1390: the
+    platform's rim put the part in the top third of the view)."""
     cube(ex, width=10.0, depth=10.0, height=10.0)
     view = window.view3d
     view.set_stage(True)
@@ -769,7 +768,7 @@ def test_offscreen_fit_frames_the_model_not_the_platform(ex, window):
         shot = call(ex, "render_view", azimuth=view.yaw,
                     elevation=view.pitch, fit=True, max_width=120,
                     wait_for_exact=False)
-        assert shot["camera"]["distance"] < on_screen * 0.8
+        assert shot["camera"]["distance"] < on_screen * 1.2
         assert view.distance == on_screen        # the user's camera stays
     finally:
         view.set_stage(False)
