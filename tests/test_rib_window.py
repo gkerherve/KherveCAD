@@ -124,3 +124,20 @@ def test_rib_button_on_a_rib_edits_it(win):
     QTest.mouseClick(panel.ok, Qt.LeftButton)
     QTest.qWait(100)
     assert _rib(win) is rib and rib.params["height"] == 12
+
+
+def test_rib_button_with_the_sketch_line_selected(win):
+    """History lists a one-line sketch as its LINE ("Sketch 9 (Line 6)");
+    clicking that row and Rib must take the line's sketch — a Front Plane
+    sketch too, whose group is a turned "Front sketch" (exercise 14)."""
+    from khervecad.mcp_tools import McpToolExecutor
+    McpToolExecutor(win).execute("apply_code", {"code": CODE})
+    QTest.qWait(50)
+    sk = win.model.add_node("rotate", dict(x=90.0, y=0.0, z=0.0),
+                            name="Front sketch")
+    line = win.model.add_node("line", dict(x1=30, y1=48, x2=30, y2=10,
+                                           width=0.2), parent=sk)
+    win.builder.active_tree().select_nodes([line])
+    QTest.qWait(50)
+    panel = _press_rib(win)
+    assert "thickness" in panel.fields and _rib(win) is not None

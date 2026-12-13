@@ -548,8 +548,9 @@ def _ask_overlapping_regions(window, group, kind):
     if len(shapes) < 2:
         return False
     try:
-        if len(sketch_regions.faces(shapes)) <= sum(
-                _copies(s) for s in shapes):
+        face_list = sketch_regions.faces(shapes)
+        if len(face_list) <= sum(_copies(s) for s in shapes) and \
+                not _touching(shapes, face_list):
             return False
     except Exception:
         return False
@@ -569,6 +570,21 @@ def _ask_overlapping_regions(window, group, kind):
     else:
         group.params[KEY] = kind
     return bool(started)
+
+
+def _touching(shapes, face_list):
+    """Two solid regions sharing an edge (lines closing a triangle on a
+    circle, a frame with a line across): which to take is the user's
+    choice (Exercise 14's web took the lug's disc too)."""
+    from . import sketch_regions
+    keep = sketch_regions.solid_faces(shapes, face_list)
+    if len(keep) < 2:
+        return False
+    cs = [face_list[i][0] for i in keep]
+    union = cs[0]
+    for c in cs[1:]:
+        union = union + c
+    return len(union.decompose()) < len(cs)
 
 
 def _back_to_sketch(window, group, kind):

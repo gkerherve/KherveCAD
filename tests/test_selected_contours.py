@@ -217,3 +217,25 @@ def test_mcp_a_profile_closed_by_its_own_lines_meets_the_part(win):
     from khervecad import mesh
     ys = [p[1] for t in mesh.tessellate(win.model.root) for p in t]
     assert min(ys) == pytest.approx(-28, abs=1e-6)
+
+
+def test_leaving_a_boss_sketch_with_two_touching_regions_asks(win):
+    """Exercise 14's web: lines tangent to a circle close a triangle that
+    touches the circle's own area. Leaving the Boss sketch extruded BOTH
+    (the web filled the lug's bore); SolidWorks asks for the contours."""
+    from khervecad import cut_feature
+    from khervecad import refgeom_ui
+    group = refgeom_ui.sketch_on(win, origin=(0, 0, 0), normal=(0, 0, 1),
+                                 label="Sketch", open_2d=False)
+    m = win.model
+    pts = [(0, 0), (60, 0), (60, 40), (0, 40)]
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+        m.add_node("line", dict(x1=x1, y1=y1, x2=x2, y2=y2, width=0.2),
+                   parent=group)
+    m.add_node("circle", dict(x=30, y=40, radius=10), parent=group)
+    QApplication.processEvents()
+    group.params[cut_feature.KEY] = "extruded_boss"
+    cut_feature.finish(win, group)
+    QTest.qWait(50)
+    assert not [n for n in win.model.root.walk()
+                if n.type == "linear_extrude"], "extruded both regions"

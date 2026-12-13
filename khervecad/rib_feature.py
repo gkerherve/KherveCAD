@@ -375,6 +375,9 @@ def start(window):
         if is_rib(n):                      # SolidWorks' Edit Feature
             return open_panel(window, n) and n
         group = face_sketch.group_of(n) or (n if n.children else None)
+        if group is None and n.type == "line" and n.parent is not None \
+                and n.parent is not window.model.root:
+            group = n.parent        # History lists a one-line sketch as it
         if group is not None and _lines(group):
             had = {n.id: dict(n.params) for n in group.children}
             rib = make(window, group)
