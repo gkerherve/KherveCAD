@@ -85,9 +85,12 @@ def test_the_2d_bar_shows_exit_sketch_not_planes_while_sketching(app):
         planes = list(win._plane_buttons.values())
         assert planes and not any(b.isVisible() for b in planes)
         exit_btn = win._exit_sketch_btn
-        assert exit_btn.isVisible()
-        assert "exit" in exit_btn.text().lower()
-        exit_btn.click()
+        # SolidWorks' ✓ corner leaves the sketch, not a bar button
+        from khervecad import sketch_confirm
+        assert not exit_btn.isVisible()
+        corner = sketch_confirm.corner(win)
+        assert corner.isVisible()
+        corner.keep()
         QApplication.processEvents()
         assert not sketch_mode.sketching(win)
         toolbar_style.apply(win, "KherveCAD", remember=False)

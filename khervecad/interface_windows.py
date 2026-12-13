@@ -336,6 +336,12 @@ def style_nav(win, style):
     bar = getattr(win.view3d, "nav_bar", None)
     if bar is None:
         return
-    # (every style since 2026-11-10, the user: along the foot, centred)
-    bar.anchor = "bottom-centre"
-    bar.place()
+    # (every style since 2026-11-10, the user: along the foot, centred;
+    # SolidWorks' Heads-up toolbar is along the TOP, 2026-12-13, the user)
+    anchor = "top-centre" if style == "SolidWorks" else "bottom-centre"
+    from . import viewnav
+    for b in (bar, getattr(win.view2d, "nav_bar", None)):
+        if b is not None:
+            b.anchor = anchor
+            viewnav.set_light(b, style == "SolidWorks")
+            b.place()

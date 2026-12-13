@@ -184,6 +184,19 @@ def _show(win, sketch: bool):
     # ... nor for any sketch here: the 3D view chose the plane, so the
     # 2D bar offers Exit Sketch instead (2026-11-11, the user)
     _plane_buttons_shown(win, not sketch)
+    # SolidWorks' ✓ / ✗ corner replaces Exit Sketch on the bar
+    # (2026-12-13, the user)
+    try:
+        from . import sketch_confirm
+        eb = getattr(win, "_exit_sketch_btn", None)
+        if eb is not None and sketch:
+            eb.setVisible(False)
+        if sketch:
+            sketch_confirm.begin(win)
+        else:
+            sketch_confirm.end(win)
+    except Exception:
+        pass
     bar = getattr(win.view2d, "nav_bar", None)
     if bar is not None:
         bar.place()

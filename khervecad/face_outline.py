@@ -750,7 +750,7 @@ def clear(window):
 
 def paint(scene, painter):
     """Grey outline + small marks on the centres (scene coordinates)."""
-    from PyQt5.QtCore import QLineF, QPointF
+    from PyQt5.QtCore import QLineF, QPointF, Qt
     from PyQt5.QtGui import QColor, QPen
     info = getattr(scene, "face_outline", None)
     if not info:
@@ -767,7 +767,15 @@ def paint(scene, painter):
     painter.save()
     # SolidWorks marks no face behind a sketch: the part alone, its
     # own thin dark edges (2026-12-13, the user: "exactly like SolidWorks")
-    pen = QPen(QColor(70, 78, 90) if backdrop
+    if backdrop:
+        # SolidWorks' soft blue rim round the face sketched on
+        glow = QPen(QColor(120, 165, 235, 90), 0)
+        glow.setCosmetic(True)
+        glow.setWidthF(5.0)
+        painter.setPen(glow)
+        for a, b in info["segments"]:
+            painter.drawLine(QLineF(QPointF(*a), QPointF(*b)))
+    pen = QPen(QColor(70, 110, 175) if backdrop
                else QColor(110, 120, 135), 0)
     pen.setCosmetic(True)
     pen.setWidthF(1.0 if backdrop else 1.6)
@@ -787,6 +795,13 @@ def paint(scene, painter):
             painter.drawLine(QLineF(x - s, y, x + s, y))
             painter.drawLine(QLineF(x, y - s, x, y + s))
         elif kind == "centre":
+            if backdrop:                    # SolidWorks: a small dot
+                painter.save()
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(QColor(70, 78, 90))
+                painter.drawEllipse(QPointF(x, y), 2.2 * k, 2.2 * k)
+                painter.restore()
+                continue
             s = 5 * k
             painter.drawLine(QLineF(x - s, y, x + s, y))
             painter.drawLine(QLineF(x, y - s, x, y + s))

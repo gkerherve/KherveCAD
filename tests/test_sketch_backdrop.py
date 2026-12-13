@@ -350,7 +350,13 @@ def test_the_2d_toolbar_is_along_the_foot_centred(win):
     bar = v2.nav_bar
     geo, port = bar.geometry(), v2.viewport().geometry()
     assert abs(geo.center().x() - port.center().x()) <= 2
-    assert port.bottom() - geo.bottom() < 30 and geo.top() > port.height() / 2
+    # SolidWorks' Heads-up bar runs along the TOP; other styles the foot
+    from khervecad import ribbon
+    if ribbon.style_of(win) == "SolidWorks":
+        assert geo.top() < 30
+    else:
+        assert port.bottom() - geo.bottom() < 30 and \
+            geo.top() > port.height() / 2
     # on a face the Front / Top / Right buttons are not offered
     assert not any(b.isVisible() for b in win._plane_buttons.values())
     sketch_mode.finish(win)
@@ -360,4 +366,5 @@ def test_the_2d_toolbar_is_along_the_foot_centred(win):
     # sketching on a plane: Exit Sketch stands where the plane buttons
     # were (v998, the user: the 3D view already chose the plane)
     assert not any(b.isVisible() for b in win._plane_buttons.values())
-    assert win._exit_sketch_btn.isVisible()
+    from khervecad import sketch_confirm
+    assert sketch_confirm.corner(win).isVisible()

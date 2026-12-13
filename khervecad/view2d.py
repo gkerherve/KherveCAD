@@ -2997,6 +2997,27 @@ class SketchView(QGraphicsView):
     #: it stays the same size at every zoom).
     GIZMO_PX = 34.0
 
+    #: SolidWorks' sketch origin: two short red arrows, no letters
+    SW_ORIGIN_PX = 16.0
+
+    def _draw_sw_origin(self, painter):
+        o = self.mapFromScene(QPointF(0.0, 0.0))
+        ox, oy = float(o.x()), float(o.y())
+        red = QColor(220, 30, 30)
+        n = self.SW_ORIGIN_PX
+        painter.setPen(QPen(red, 1.4))
+        for dx, dy in ((1.0, 0.0), (0.0, -1.0)):
+            tip = QPointF(ox + dx * n, oy + dy * n)
+            painter.drawLine(QPointF(ox, oy), tip)
+            painter.setBrush(QBrush(red))
+            painter.drawPolygon(QPolygonF([
+                tip, QPointF(tip.x() - dx * 5 - dy * 2.5,
+                             tip.y() - dy * 5 - dx * 2.5),
+                QPointF(tip.x() - dx * 5 + dy * 2.5,
+                        tip.y() - dy * 5 + dx * 2.5)]))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawEllipse(QPointF(ox, oy), 2.5, 2.5)
+
     def _draw_origin_gizmo(self, painter, ai, bi):
         """A small labelled cross at the sketch origin: one arrow per
         axis, in the axis colour, pointing the POSITIVE way — the 2D
@@ -3127,13 +3148,17 @@ class SketchView(QGraphicsView):
         (ai, bi), _keys = PLANES[self.scene().plane]
         h_axis, v_axis = "XYZ"[ai], "XYZ"[bi]
         w, h = self.viewport().width(), self.viewport().height()
-        painter.setPen(QPen(QColor(AXIS_COLORS[ai]), 1.4))
-        painter.drawText(w - 46, h - 12, f"{h_axis} →")
-        painter.setPen(QPen(QColor(AXIS_COLORS[bi]), 1.4))
-        painter.drawText(10, 34, f"{v_axis}")
-        painter.drawText(8, 46, "↑")
-        painter.setPen(QPen(color, 1.4))
-        self._draw_origin_gizmo(painter, ai, bi)
+        if _sw_sketching(self):
+            # SolidWorks: only a small red origin, no axis letters
+            self._draw_sw_origin(painter)
+        else:
+            painter.setPen(QPen(QColor(AXIS_COLORS[ai]), 1.4))
+            painter.drawText(w - 46, h - 12, f"{h_axis} →")
+            painter.setPen(QPen(QColor(AXIS_COLORS[bi]), 1.4))
+            painter.drawText(10, 34, f"{v_axis}")
+            painter.drawText(8, 46, "↑")
+            painter.setPen(QPen(color, 1.4))
+            self._draw_origin_gizmo(painter, ai, bi)
 
         # scale bar, in the document's unit (a label: one model unit is
         # one scene unit whatever it stands for)

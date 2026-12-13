@@ -46,7 +46,7 @@ TABS = [
     # grouped like Fusion's SKETCH tab (CREATE / MODIFY / INSERT)
     ("sketch", "SKETCH", "Sketch", ["sketch", "sketch_shapes",
                                     "sketch_modify", "sketch_constrain",
-                                    "sketch_insert"]),
+                                    "sketch_insert", "sketch_view"]),
     # (2026-10-20, the user asked for a check that every menu command is
     # on the ribbon, grouped where Fusion would put it: the mechanical
     # features, a SURFACE tab, SubD in FORM, figures in CHARACTER, the
@@ -143,10 +143,11 @@ EXTRA_PANELS = {"primitives": "Primitives",
                 "builders": "Builders", "sketch": "Create", "create": "Create",
                 "sketch_modify": "Modify", "sketch_insert": "Insert",
                 "sketch_constrain": "Constraints",
+                "sketch_view": "View",
                 "assemble": "Assemble", "edit": "Edit mesh",
                 "analyse": "Analyse", "documents": "Drawings"}
 #: SolidWorks panels whose tools are all large buttons
-ALL_LARGE = {"builders", "edit", "analyse", "documents"}
+ALL_LARGE = {"builders", "edit", "analyse", "documents", "sketch_view"}
 
 #: icon sizes (px)
 FUSION_ICON = QSize(26, 26)
@@ -682,6 +683,9 @@ def _panel_actions(win, key):
         return title, acts
     if key == "sketch_insert":
         return title, [sketch_extra(win)["import_2d"]]
+    if key == "sketch_view":
+        from . import sketch_views
+        return title, list(sketch_views.actions(win))
     if key == "builders":
         return title, list(getattr(win, "_builder_actions", []))
     if key == "create":

@@ -464,6 +464,11 @@ class PropertiesPanel(QScrollArea):
                     form.addRow(language.tr(label), editor)
         wrap_labels(form)
         self._layout.addLayout(form)
+        try:                       # SolidWorks' relations boxes
+            from . import sketch_props
+            sketch_props.build(self, self._layout, self.model, node)
+        except Exception:
+            pass
         self._layout.addStretch()
         self._load_values()
 

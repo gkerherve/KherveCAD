@@ -40,6 +40,54 @@ _STYLE = (
     " background: transparent; width: 10px; }"
     "#navBar QToolButton::menu-arrow { image: none; }")
 
+#: SolidWorks' Heads-up View toolbar: light, almost no frame, dark icons
+_LIGHT = (_STYLE.replace("rgba(24, 27, 31, 175)", "rgba(250, 251, 253, 215)")
+          .replace("rgba(255, 255, 255, 40)", "rgba(0, 0, 0, 35)")
+          .replace("color: #e6e9ec", "color: #2b3138")
+          .replace("rgba(255, 255, 255, 30)", "rgba(0, 0, 0, 22)")
+          .replace("rgba(255, 255, 255, 55)", "rgba(0, 0, 0, 40)")
+          .replace("rgba(224, 123, 57, 170)", "rgba(80, 140, 220, 90)")
+          .replace("rgba(255, 255, 255, 45)", "rgba(0, 0, 0, 40)"))
+
+
+def _inked(icon, colour):
+    """*icon* redrawn in *colour* (its alpha kept)."""
+    from PyQt5.QtCore import QSize
+    from PyQt5.QtGui import QIcon, QPainter, QPixmap
+    out = QIcon()
+    for size in (QSize(16, 16), QSize(24, 24), QSize(32, 32),
+                 QSize(48, 48)):
+        pm = icon.pixmap(size)
+        if pm.isNull():
+            continue
+        ink = QPixmap(pm.size())
+        ink.setDevicePixelRatio(pm.devicePixelRatio())
+        ink.fill(Qt.transparent)
+        p = QPainter(ink)
+        p.drawPixmap(0, 0, pm)
+        p.setCompositionMode(QPainter.CompositionMode_SourceIn)
+        p.fillRect(ink.rect(), colour)
+        p.end()
+        out.addPixmap(ink)
+    return out
+
+
+def set_light(bar, light: bool):
+    """The bar in SolidWorks' light look (dark icons on pale glass) or
+    back to the dark glass; each button keeps its own icon to go back."""
+    from PyQt5.QtGui import QColor
+    bar.setStyleSheet(_LIGHT if light else _STYLE)
+    for b in bar.findChildren(QToolButton):
+        own = b.property("kc_own_icon")
+        if own is None:
+            own = b.icon()
+            b.setProperty("kc_own_icon", own)
+        if own.isNull():
+            continue
+        b.setIcon(_inked(own, QColor(43, 49, 56)) if light else own)
+    bar._kc_light = light
+
+
 #: pan step, as a fraction of the view
 PAN_STEP = 0.12
 #: zoom factor per click
@@ -132,7 +180,11 @@ class NavBar(QWidget):
             # the host has no size yet (hidden, mid-layout): placed now
             # the bar would land off the view — wait for its next resize
             return
-        if getattr(self, "anchor", "top-right") == "bottom-centre":
+        if getattr(self, "anchor", "top-right") == "top-centre":
+            # SolidWorks' Heads-up View toolbar: centred along the top
+            self.move(area.left() + (area.width() - self.width()) // 2,
+                      area.top() + 8)
+        elif getattr(self, "anchor", "top-right") == "bottom-centre":
             # Fusion's navigation bar: centred along the canvas' foot
             # (above the Cut Through bar while that one shows)
             y = area.bottom() - self.height() - 10
