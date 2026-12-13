@@ -255,16 +255,24 @@ def _tab_variables(d):
 
 @draws("tab_code")
 def _tab_code(d):
-    """Code: </> on a page — reads as code at 18 px (the page with
-    lines alone read as a document, 2026-12-13, the user)."""
-    page = QPainterPath()
-    page.addRoundedRect(QRectF(0.08, 0.14, 0.84, 0.72), 0.08, 0.08)
+    """Code: a SolidWorks-style document (white sheet, folded corner)
+    with a blue </> on it (2026-12-13, the user: in the SolidWorks
+    style, not a flat frame)."""
+    page = QPainterPath(QPointF(0.16, 0.06))
+    page.lineTo(0.64, 0.06)
+    page.lineTo(0.86, 0.28)
+    page.lineTo(0.86, 0.94)
+    page.lineTo(0.16, 0.94)
+    page.closeSubpath()
     d.path(page, d.pal.paper, width=0.04)
-    for a, b, c in (((0.38, 0.32), (0.22, 0.50), (0.38, 0.68)),
-                    ((0.62, 0.32), (0.78, 0.50), (0.62, 0.68))):
-        d.line(QPointF(*a), QPointF(*b), d.pal.select, 0.08)
-        d.line(QPointF(*b), QPointF(*c), d.pal.select, 0.08)
-    d.line(QPointF(0.55, 0.28), QPointF(0.45, 0.72), d.pal.make, 0.07)
+    d.poly([QPointF(0.64, 0.06), QPointF(0.64, 0.28),
+            QPointF(0.86, 0.28)], shade(d.pal.body, 0.9), width=0.03)
+    ink = QColor(31, 111, 197)          # the SolidWorks blue of the tabs
+    for a, b, c in (((0.40, 0.40), (0.26, 0.58), (0.40, 0.76)),
+                    ((0.62, 0.40), (0.76, 0.58), (0.62, 0.76))):
+        d.line(QPointF(*a), QPointF(*b), ink, 0.075)
+        d.line(QPointF(*b), QPointF(*c), ink, 0.075)
+    d.line(QPointF(0.56, 0.36), QPointF(0.46, 0.80), ink, 0.065)
 
 
 @draws("common_segments")
