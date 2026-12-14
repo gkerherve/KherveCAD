@@ -16,6 +16,9 @@ the Free Software Foundation, either version 3 of the License, or
 """
 
 import math
+
+#: how much of the view a fitted part fills (Zoom to fit, 2026-12-14)
+FIT_MARGIN = 0.75
 import threading
 import time
 
@@ -1386,7 +1389,9 @@ class View3D(QWidget):
             return self.distance if ortho else self.distance + cf
         halfw = self.width() / 2 or 1.0
         halfh = self.height() / 2 or 1.0
-        margin = 0.9
+        # 0.9 filled the view once the platform stopped being framed (the
+        # user: "too zoomed"); three quarters leaves air round the part
+        margin = FIT_MARGIN
         # a few passes converge the distance (depth changes the on-screen
         # scale) and the recentre — perspective skews the projected
         # outline, so we centre on the real vertices, not just the box.

@@ -998,26 +998,52 @@ def code(container):
     for row in rows(container):
         cells = [row["kind"]] + list(row["refs"])
         extra = {k: v for k, v in row.items()
-                 if k not in ("kind", "refs", "value", "at")}
-        if extra:
-            # an unusual row (driven, rim, a face reference...) whole
+                 if k not in ("kind", "refs", "value")}
+        if any(not _plain(v) for v in extra.values()):
+            # an unusual row (a face reference, a rim map...) whole
             text = json.dumps(row, separators=(",", ":"))
             cells = ["row", text]
         else:
             if "value" in row:
                 cells.append(row["value"])
-            if "at" in row:
-                cells.append(["at", [round(float(c), 6) for c in row["at"]]])
+            for k, v in extra.items():   # ["at", [x, y]], ["offset", d]...
+                cells.append([k, _tidy(v)])
         lines.append((_cells(cells), _names(container, row)))
     if not lines:
         return "%s = [];" % VARIABLE
-    width = max(len(c) for c, _n in lines)
+    # comments line up after the SHORT rows; a long row keeps its comment
+    # right after it (one long row sent every comment far right, the user)
+    short = [len(c) for c, _n in lines if len(c) <= COMMENT_COLUMN]
+    width = max(short) if short else 0
     body = []
     for i, (cells, names) in enumerate(lines):
         comma = "," if i < len(lines) - 1 else ""
+        text = cells + comma
         note = ("  // " + names) if names else ""
-        body.append("    " + (cells + comma).ljust(width + 1) + note)
+        body.append("    " + (text.ljust(width + 1) if len(cells) <= width
+                              else text) + note)
     return "%s = [\n%s\n];" % (VARIABLE, "\n".join(body))
+
+
+#: rows longer than this do not set the comments' column
+COMMENT_COLUMN = 40
+
+
+def _plain(v):
+    """A value a list cell can carry: a number, text, a bool or a list
+    of numbers."""
+    if isinstance(v, (bool, int, float, str)):
+        return True
+    return isinstance(v, (list, tuple)) and all(
+        isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
+
+
+def _tidy(v):
+    if isinstance(v, float):
+        return round(v, 6)
+    if isinstance(v, (list, tuple)):
+        return [round(float(x), 6) for x in v]
+    return v
 
 
 def _cells(cells):
@@ -1028,6 +1054,8 @@ def _cells(cells):
             return json.dumps(c)
         if isinstance(c, (list, tuple)):
             return "[" + ", ".join(one(x) for x in c) + "]"
+        if isinstance(c, bool):
+            return "true" if c else "false"
         if isinstance(c, float) and c.is_integer():
             return str(int(c))
         return str(c)
@@ -1088,20 +1116,20 @@ def _short_row(row):
             return None
     if not row or not isinstance(row[0], str) or row[0] not in KINDS:
         return None
-    refs, value, at = [], None, None
+    refs, value, extra = [], None, {}
     for cell in row[1:]:
         if isinstance(cell, str) and "." in cell and \
                 cell.split(".")[0].isdigit():
             refs.append(cell)
-        elif isinstance(cell, list) and cell and cell[0] == "at":
-            at = cell[1]
+        elif isinstance(cell, list) and len(cell) == 2 and \
+                isinstance(cell[0], str):
+            extra[cell[0]] = cell[1]        # ["at", [x, y]], ["offset", d]
         elif value is None:
             value = cell
     out = {"kind": row[0], "refs": refs}
     if value is not None:
         out["value"] = value
-    if at is not None:
-        out["at"] = at
+    out.update(extra)
     return out
 
 
