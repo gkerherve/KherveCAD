@@ -274,9 +274,29 @@ def _fill_quick(win, bar):
     from . import options_dialog
     bar.addAction(options_dialog.action(win))     # SolidWorks' gear
     win._vibe_keep.add(options_dialog.action(win))
+    code = _code_action(win)       # the live code window, beside Vibe
+    bar.addAction(code)
+    win._vibe_keep.add(code)
     bar.addAction(win._vibe_act)
     win._vibe_keep.add(win._vibe_act)
     win._op_groups = {}
+
+
+def _code_action(win):
+    """Open / close the live OpenSCAD code window (2026-12-14, the user:
+    "beside Vibe Model, the code")."""
+    act = getattr(win, "_code_window_act", None)
+    if act is None:
+        from PyQt5.QtWidgets import QAction
+        from . import browser_tabs, icons
+        act = QAction(icons.icon("mdi.code-tags", "#1f6fc5"),
+                      language.tr("Code"), win)
+        act.setToolTip(language.tr(
+            "The OpenSCAD code in its own window, changing live"))
+        act.triggered.connect(
+            lambda: browser_tabs.toggle_detach(win.builder))
+        win._code_window_act = act
+    return act
 
 
 def _rebuild_action(win):

@@ -1537,7 +1537,7 @@ class ScadHighlighter(QSyntaxHighlighter):
     BOOLEANS = r"union|difference|intersection|hull|minkowski"
     CONTROL = r"module|function|if|else|for|let|each|echo|assert"
 
-    def __init__(self, doc, tokens: dict):
+    def __init__(self, doc, tokens: dict, theme=None):
         super().__init__(doc)
 
         def fmt(color, bold=False, italic=False):
@@ -1552,6 +1552,13 @@ class ScadHighlighter(QSyntaxHighlighter):
 
         def pick(dark_color, light_color):
             return dark_color if dark else light_color
+        if theme:                        # an OpenSCAD-like editor theme
+            order = iter(["var", "shape", "transform", "boolean",
+                          "control", "const", "special", "number",
+                          "string", "comment", "comment"])
+
+            def pick(_d, _l):            # noqa: F811
+                return theme[next(order)]
         self.rules = [
             # assigned variable names (start of line: name = ...)
             (re.compile(r"^\s*(\$?[A-Za-z_]\w*)(?=\s*=[^=])"),
@@ -1666,8 +1673,11 @@ class CodeView(QPlainTextEdit):
         # width measured for it, so the numbers came out cut (2026-12-14)
         painter.setFont(self.font())
         bg = QColor(t.get("chrome", "#f0f0f0"))
-        painter.fillRect(event.rect(), bg)
         pen = QColor("#7f848e" if t.get("dark") else "#9aa0a6")
+        theme = getattr(self, "_theme", None)
+        if theme:
+            bg, pen = QColor(theme["gutter"]), QColor(theme["gutter_text"])
+        painter.fillRect(event.rect(), bg)
         block = self.firstVisibleBlock()
         num = block.blockNumber()
         top = round(self.blockBoundingGeometry(block)
@@ -1769,7 +1779,13 @@ class CodeView(QPlainTextEdit):
 
     def refresh_theme(self):
         from .style import tokens
-        self._highlighter = ScadHighlighter(self.document(), tokens())
+        from . import code_themes
+        theme = code_themes.colours()
+        self._theme = theme
+        self._highlighter = ScadHighlighter(self.document(), tokens(), theme)
+        self.setStyleSheet(
+            "QPlainTextEdit { background: %s; color: %s; }"
+            % (theme["bg"], theme["text"]) if theme else "")
         self._gutter.update()
         self._apply_marks()
 
@@ -2205,6 +2221,7 @@ class BuilderPanel(QTabWidget):
             "Parse the edited program back into the object tree "
             "(replaces the document; Ctrl+Z to undo)"))
         self.apply_btn.clicked.connect(self._apply_code)
+        self.apply_btn.hide()        # the ✓ icon of the toolbar now
         crow.addWidget(self.apply_btn)
         cbox.addLayout(crow)
 
@@ -2507,6 +2524,43 @@ class BuilderPanel(QTabWidget):
         tb = QToolBar(language.tr("Code"))
         tb.setIconSize(QSize(18, 18))
         c = self.code
+        # Apply as an icon at the top (2026-12-14, the user), then the
+        # OpenSCAD menu: every statement of the language as a snippet
+        self.apply_act = tb.addAction(
+            icons.icon("mdi.check-bold", "#2e7d32"), language.tr("Apply"),
+            lambda: self._apply_code())
+        self.apply_act.setToolTip(language.tr(
+            "Apply: parse the edited program back into the object tree "
+            "(Ctrl+Z to undo)"))
+        from PyQt5.QtWidgets import QToolButton
+        from . import scad_menu
+        scad = QToolButton(tb)
+        scad.setIcon(icons.icon("mdi.code-braces"))
+        scad.setToolTip(language.tr(
+            "OpenSCAD: insert any statement of the language at the cursor"))
+        scad.setPopupMode(QToolButton.InstantPopup)
+        scad.setMenu(scad_menu.menu(c, scad))
+        tb.addWidget(scad)
+        self.scad_button = scad
+        from . import code_themes
+        themes = QToolButton(tb)
+        themes.setIcon(icons.icon("mdi.palette-outline"))
+        themes.setToolTip(language.tr("Editor theme (like OpenSCAD's)"))
+        themes.setPopupMode(QToolButton.InstantPopup)
+        tm = QMenu(themes)
+        from PyQt5.QtWidgets import QActionGroup
+        grp = QActionGroup(tm)
+        for name in code_themes.NAMES:
+            a = tm.addAction(name)
+            a.setCheckable(True)
+            a.setChecked(name == code_themes.current())
+            grp.addAction(a)
+            a.triggered.connect(lambda _c=False, n=name: (
+                code_themes.set_theme(n), c.refresh_theme()))
+        themes.setMenu(tm)
+        tb.addWidget(themes)
+        self.theme_button = themes
+        tb.addSeparator()
         tb.addAction(icons.icon("mdi.undo"), language.tr("Undo (Ctrl+Z)"),
                      c.undo)
         tb.addAction(icons.icon("mdi.redo"), language.tr("Redo (Ctrl+Y)"),
