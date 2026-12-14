@@ -558,6 +558,10 @@ class View3D(QWidget):
     def set_axes(self, on: bool):
         """Show the X / Y / Z axes at the origin; persisted."""
         self.axes = bool(on)
+        if self.corner_triad:
+            # SolidWorks look: the corner triad stays; the axes at the
+            # origin are the Origin's (the menu did nothing, 2026-12-14)
+            self.origin_shown = self.axes
         QSettings(*_SETTINGS).setValue("render_axes", self.axes)
         self.look_toggled.emit("axes", self.axes)
         self.update()

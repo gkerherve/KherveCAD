@@ -289,8 +289,10 @@ def _code_action(win):
     if act is None:
         from PyQt5.QtWidgets import QAction
         from . import browser_tabs, icons
-        act = QAction(icons.icon("mdi.code-tags", "#1f6fc5"),
-                      language.tr("Code"), win)
+        from . import icons_cad, icons_cad_build  # noqa: F401
+        icon = icons_cad.icon("tab_code", "SolidWorks") or \
+            icons.icon("mdi.code-tags", "#1f6fc5")
+        act = QAction(icon, language.tr("Code"), win)   # the Code tab's
         act.setToolTip(language.tr(
             "The OpenSCAD code in its own window, changing live"))
         act.triggered.connect(

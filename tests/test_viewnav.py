@@ -111,7 +111,7 @@ def test_exploded_view_and_cut_through_left_the_3d_bar(app):
         bar = win.view3d.nav_bar
         assert "explode" not in bar.buttons and "cut" not in bar.buttons
         assert set(bar.buttons) == {"wireframe", "orientation", "fit",
-                                    "hand", "show"}
+                                    "hand", "show", "quad"}  # four views
         assert bar.layout().itemAt(0).widget() is bar.buttons["wireframe"]
         toolbar_style.apply(win, "SolidWorks")
         acts = {a for b in win.findChildren(type(bar.buttons["hand"]))
@@ -169,12 +169,9 @@ def test_3d_bar_carries_the_display_options_menu(app):
         for key in ("stage", "lighting", "cavity", "edges", "smooth",
                     "overlay", "gl"):
             assert key in items
-        # ... and the backgrounds, each the View menu's own action
-        for name in ("Sunset", "Sunrise", "Midnight", "Sand", "Snow"):
-            assert items["bg_" + name].defaultAction() is \
-                win._bg_actions[name]
-        items["bg_Sand"].click()
-        assert win.view3d.background == "Sand"
+        # the backgrounds moved to the Task Pane's Scenes (side_panel,
+        # 2026-12-13): not in the glasses any more
+        assert not any(k.startswith("bg_") for k in items)
         win._bg_actions["Slate"].trigger()
         assert win._cavity_act.isChecked()
         win._cavity_act.trigger()               # on by default: switch off
@@ -220,7 +217,9 @@ def test_vibe_model_folds_the_panels_away_and_back(app):
     win = MainWindow()
     try:
         assert not win._left_column.isHidden()
-        win._vibe_act.trigger()
+        tools_was = win._tools_bar.isHidden()  # (no side bar in SolidWorks)
+        sketch_was = win.view2d.isHidden()   # SolidWorks: one canvas, the
+        win._vibe_act.trigger()              # 2D view shows when sketching
         assert win._vibe_act.isChecked()
         assert win._left_column.isHidden() and win.view2d.isHidden()
         assert win._tools_bar.isHidden() and not win.view3d.isHidden()
@@ -229,11 +228,16 @@ def test_vibe_model_folds_the_panels_away_and_back(app):
                  if a.isVisible() and not a.isSeparator()}
         # (and the Options gear, which sits before Vibe Model in every
         # style since 2026-10-29)
-        assert shown == {"New", "Open", "Save", "Undo", "Redo",
-                         "&Options...", "Vibe Model"}
+        # (SolidWorks' quick-access bar: Select, Rebuild, the Kherve
+        # feedback buttons and the live Code window too)
+        shown.discard("")                       # the spacer
+        assert shown == {"New", "Open", "Save", "Undo", "Redo", "Select",
+                         "Rebuild", "Send Feedback…", "Buy me a Coffee…",
+                         "&Options...", "Code", "Vibe Model"}
         win._vibe_act.trigger()
         assert not win._left_column.isHidden()
-        assert not win.view2d.isHidden() and not win._tools_bar.isHidden()
+        assert win.view2d.isHidden() == sketch_was
+        assert win._tools_bar.isHidden() == tools_was
         assert all(a.isVisible() for a in win._options_bar.actions())
         win.set_vibe_model(True)                # programmatic: tick follows
         assert win._vibe_act.isChecked()
