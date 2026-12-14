@@ -70,7 +70,8 @@ def _keys(act):
     return out - {""}
 
 
-OFF_RIBBON = {"New Object", "Exploded View", "Animate ($t)",
+OFF_RIBBON = {"New Object", "New Part",  # renamed in v1160
+              "Exploded View", "Animate ($t)",
               "Animate ($t)…", "Animate ($t)...",
               # the planes' show / hide lives on the 3D view's glasses
               # (the user, 2026-11-14: not on the ribbon)
