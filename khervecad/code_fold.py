@@ -140,23 +140,76 @@ class Folding:
 
     # ------------------------------------------------------------ paint
     def paint(self, painter, block_number, top, height, colour):
-        """The triangle beside a fold's first line."""
-        from PyQt5.QtCore import QPointF, Qt
-        from PyQt5.QtGui import QPolygonF
-        if block_number not in self.current():
-            return
-        x = self.editor._gutter.width() - WIDTH + 3
+        """The fold column, drawn like a tree (2026-12-14, the user: "the
+        tree should have vertical lines and be more obvious"): a boxed −
+        on an open fold's first line, a boxed + on a folded one, a
+        vertical line down the block and a tick at its closing line."""
+        from PyQt5.QtCore import QLineF, QPointF, QRectF, Qt
+        from PyQt5.QtGui import QColor, QPen
+        rng = self.current()
+        n = block_number
+        cx = self.editor._gutter.width() - WIDTH / 2.0 - 1
         cy = top + height / 2.0
-        s = 4.0
-        if block_number in self.folded:          # ▸
-            pts = [QPointF(x, cy - s), QPointF(x + s * 1.6, cy),
-                   QPointF(x, cy + s)]
-        else:                                    # ▾
-            pts = [QPointF(x - 1, cy - s * 0.7),
-                   QPointF(x + s * 1.8, cy - s * 0.7),
-                   QPointF(x + s * 0.4, cy + s)]
+        line = QColor(colour)
         painter.save()
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(colour)
-        painter.drawPolygon(QPolygonF(pts))
+        painter.setPen(QPen(line, 1))
+        inside = [s for s, e in rng.items() if s < n <= e
+                  and s not in self.folded]
+        ends = [s for s in inside if rng[s] == n]
+        if inside and not (n in rng and not ends and
+                           all(s >= n for s in inside)):
+            # the vertical line through this line (to its middle on the
+            # last line of the outermost block)
+            last = all(rng[s] == n for s in inside)
+            painter.drawLine(QLineF(cx, top, cx, cy if last else
+                                    top + height))
+        if ends:
+            painter.drawLine(QLineF(cx, cy, cx + 5, cy))
+        if n in rng:
+            r = 4.5
+            if n not in self.folded:      # line on to the next row
+                painter.drawLine(QLineF(cx, cy + r, cx, top + height))
+            box = QRectF(cx - r, cy - r, 2 * r, 2 * r)
+            painter.setBrush(QColor(self.editor.palette().base().color()))
+            painter.drawRect(box)
+            painter.setPen(QPen(QColor(colour).darker(140), 1.3))
+            painter.drawLine(QLineF(cx - r + 2, cy, cx + r - 2, cy))
+            if n in self.folded:
+                painter.drawLine(QLineF(cx, cy - r + 2, cx, cy + r - 2))
         painter.restore()
+
+
+def paint_guides(editor):
+    """Faint vertical lines in the code from each open block's first line
+    to its closing one, at that line's indentation (the tree in the
+    text, not only in the gutter)."""
+    from PyQt5.QtCore import QLineF
+    from PyQt5.QtGui import QColor, QPainter, QPen
+    f = editor.folding
+    rng = f.current()
+    if not rng:
+        return
+    doc = editor.document()
+    off = editor.contentOffset()
+    char = editor.fontMetrics().horizontalAdvance(" ")
+    margin = doc.documentMargin()
+    height = editor.viewport().height()
+    colour = QColor(editor.palette().text().color())
+    colour.setAlpha(45)
+    p = QPainter(editor.viewport())
+    p.setPen(QPen(colour, 1))
+    for start, end in rng.items():
+        if start in f.folded:
+            continue
+        a, b = doc.findBlockByNumber(start), doc.findBlockByNumber(end)
+        if not (a.isValid() and b.isValid() and a.isVisible()):
+            continue
+        text = a.text()
+        indent = len(text) - len(text.lstrip(" "))
+        x = off.x() + margin + indent * char + char * 0.5
+        y0 = editor.blockBoundingGeometry(a).translated(off).bottom()
+        y1 = editor.blockBoundingGeometry(b).translated(off).top()
+        if y1 < 0 or y0 > height or y1 - y0 < 2:
+            continue
+        p.drawLine(QLineF(x, max(y0, 0), x, min(y1, height)))
+    p.end()

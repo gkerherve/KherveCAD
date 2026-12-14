@@ -1803,6 +1803,14 @@ class CodeView(QPlainTextEdit):
         self._gutter.update()
         self._apply_marks()
 
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        try:                        # the tree's vertical lines in the text
+            from . import code_fold
+            code_fold.paint_guides(self)
+        except Exception:
+            pass
+
     def toggle_fold_at(self, y):
         """Fold / unfold the block drawn at gutter height *y*."""
         block = self.firstVisibleBlock()
