@@ -1607,6 +1607,10 @@ class _LineNumberArea(QWidget):
     def paintEvent(self, event):
         self.editor.paint_line_numbers(event)
 
+    def mousePressEvent(self, event):
+        """A click on a fold's triangle folds / unfolds it."""
+        self.editor.toggle_fold_at(event.pos().y())
+
 
 class CodeView(QPlainTextEdit):
     """Editable view of the OpenSCAD program with a line-number gutter
@@ -1632,7 +1636,9 @@ class CodeView(QPlainTextEdit):
         self.setTabStopDistance(4 * self.fontMetrics().horizontalAdvance(" "))
         self._selected_ranges = []
         self._error_ranges = []
-        # line-number gutter
+        # line-number gutter, with fold triangles (code_fold)
+        from . import code_fold
+        self.folding = code_fold.Folding(self)
         self._gutter = _LineNumberArea(self)
         self.blockCountChanged.connect(self._update_gutter_width)
         self.updateRequest.connect(self._update_gutter)
@@ -1644,7 +1650,9 @@ class CodeView(QPlainTextEdit):
     # ----------------------------------------------------- line numbers
     def line_number_area_width(self):
         digits = len(str(max(1, self.blockCount())))
-        return 14 + self.fontMetrics().horizontalAdvance("9") * max(digits, 2)
+        from . import code_fold
+        return 14 + code_fold.WIDTH + \
+            self.fontMetrics().horizontalAdvance("9") * max(digits, 2)
 
     def _update_gutter_width(self, _count):
         self.setViewportMargins(self.line_number_area_width(), 0, 0, 0)
@@ -1687,8 +1695,11 @@ class CodeView(QPlainTextEdit):
         while block.isValid() and top <= event.rect().bottom():
             if block.isVisible() and bottom >= event.rect().top():
                 painter.setPen(pen)
-                painter.drawText(0, top, self._gutter.width() - 5, h,
+                from . import code_fold
+                painter.drawText(0, top, self._gutter.width() - 5 -
+                                 code_fold.WIDTH, h,
                                  Qt.AlignRight, str(num + 1))
+                self.folding.paint(painter, num, top, h, pen)
             block = block.next()
             top = bottom
             bottom = top + round(self.blockBoundingRect(block).height())
@@ -1770,6 +1781,9 @@ class CodeView(QPlainTextEdit):
         if not self.textCursor().hasSelection():
             self.setTextCursor(cur)
         line = self.textCursor().blockNumber()
+        menu.addSeparator()
+        menu.addAction(language.tr("Fold All"), self.folding.fold_all)
+        menu.addAction(language.tr("Unfold All"), self.folding.unfold_all)
         show = menu.addAction(language.tr("Show in Model"))
         show.triggered.connect(lambda: self.show_in_model.emit(line))
         menu.insertAction(menu.actions()[0], show)
@@ -1789,10 +1803,24 @@ class CodeView(QPlainTextEdit):
         self._gutter.update()
         self._apply_marks()
 
+    def toggle_fold_at(self, y):
+        """Fold / unfold the block drawn at gutter height *y*."""
+        block = self.firstVisibleBlock()
+        top = self.blockBoundingGeometry(block).translated(
+            self.contentOffset()).top()
+        while block.isValid():
+            bottom = top + self.blockBoundingRect(block).height()
+            if block.isVisible() and top <= y < bottom:
+                return self.folding.toggle(block.blockNumber())
+            block = block.next()
+            top = bottom
+        return False
+
     def set_code(self, code: str):
         bar = self.verticalScrollBar()
         pos = bar.value()
         self.setPlainText(code)
+        self.folding.reapply()
         bar.setValue(min(pos, bar.maximum()))
         self._apply_marks()
 
