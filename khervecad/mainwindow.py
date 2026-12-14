@@ -252,6 +252,8 @@ class MainWindow(QMainWindow):
         # the left panel and the right task pane in SolidWorks' order
         from . import side_panel
         side_panel.apply(self)
+        from . import menu_extras          # SolidWorks' File / Edit extras
+        menu_extras.install(self)
         from . import toolbar_style
         if toolbar_style.saved() != toolbar_style.CLASSIC:
             toolbar_style.apply(self, remember=False)

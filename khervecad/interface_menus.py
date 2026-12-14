@@ -49,7 +49,7 @@ def norm(text):
 FUSION = [
     ("&File", [
         "file/new", "file/new window", "file/open", "file/open recent",
-        "-", "file/save", "file/save as",
+        "file/close", "-", "file/save", "file/save as", "file/save all",
         "-", ("&Export", [
             "file/export openscad", "file/export stl",
             "file/export for other cad (step/iges/rhino)",
@@ -162,21 +162,25 @@ FUSION = [
 SOLIDWORKS = [
     ("&File", [
         "file/new", "file/new window", "file/open", "file/open recent",
-        "-", "file/save", "file/save as",
+        "file/close", "-", "file/save", "file/save as", "file/save all",
         ("&Export", [
             "file/export openscad", "file/export stl",
             "file/export for other cad (step/iges/rhino)",
             "file/export for solidworks (step ap242)",
             "file/export animated character (glb)",
             "file/pose character"]),
-        "-", "file/blueprint (2d drawing)",
-        "file/make 2d drawing of this view", "-",
+        "-", "file/make drawing from part", "file/blueprint (2d drawing)",
+        "file/make 2d drawing of this view", "-", "file/print",
         ("Print&3D", ["file/publish to printables", "file/export stl"]),
         ("Pu&blish", ["file/publish to printables"]),
-        "-", "file/show in file explorer", "-", "edit/options", "file/settings", "-", "file/exit"]),
+        "-", "file/properties", "file/show in file explorer", "-",
+        "file/exit"]),
     ("&Edit", [
         "edit/undo", "edit/redo", "-", "edit/cut", "edit/copy",
-        "edit/paste", "edit/delete", "-", "edit/duplicate", "edit/group",
+        "edit/paste", "edit/delete", "-", "edit/rebuild", "-",
+        "edit/suppress", "edit/unsuppress", "edit/rollback",
+        "edit/roll to end", "-", "edit/select all", "-",
+        "edit/duplicate", "edit/group",
         "edit/ungroup", "edit/move up", "edit/move down"]),
     ("&View", [
         ("&Display", ["view/3d render style", "view/3d background", "-",
@@ -198,6 +202,7 @@ SOLIDWORKS = [
                           "view/add reference image",
                           "view/clear reference images",
                           "view/compare to reference image (overlay)"]),
+        "view/viewport", "view/vibe model",
         ("Screen &Capture", ["file/export png",
                              "file/export turntable movie",
                              "file/render photo (blender)"])]),
@@ -234,8 +239,13 @@ SOLIDWORKS = [
                       "tools/surface edit/thicken"]),
         ("Cur&ve", ["insert/draw 3d curve (click points)",
                     "insert/shapes & patterns/3d curve"]),
+        "-", ("S&ketch", ["insert/2d shapes"]),
+        "insert/reference geometry/sketch in 3d (rectangle, circle, line)",
+        ("&Annotations", ["tools/measure & annotate/add dimension",
+                          "tools/sketch constraints/sketch dimension",
+                          "view/show smart dimensions"]),
         "-", "insert/new part", "insert/part library", "library", "-",
-        ("S&ketch", ["insert/2d shapes"]), "insert/3d solids",
+        "insert/3d solids",
         "insert/shapes & patterns", "insert/repeat & logic",
         "insert/code & files", "tools/character", "-",
         ("&Import", ["file/import openscad",
@@ -247,7 +257,6 @@ SOLIDWORKS = [
                      "file/import animated character (glb)"]),
         "view/add reference image"]),
     ("&Tools", [
-        "edit/options", "-",
         ("Sketch &Entities", ["insert/2d shapes"]),
         ("&Relations", ["tools/sketch constraints"]),
         ("Sketch &Tools", ["tools/sketch modify"]),
@@ -273,14 +282,14 @@ SOLIDWORKS = [
         ("Engineering &Documents", ["file/bill of materials",
                                     "file/p&id (process diagram)",
                                     "file/blueprint (2d drawing)"]),
-        "view/customizer (sliders)", "view/animate ($t)", "-",
-        ("Add-&Ins", ["ai", "git"]),
-        ("&Options", ["edit/options", "-", "edit/configurations", "edit/document units", "edit/document scale (1 : n)",
+        "tools/equations", "view/customizer (sliders)", "view/animate ($t)",
+        "-", ("Add-&Ins", ["ai", "git"]),
+        "edit/options", "file/settings",
+        ("Document &Settings", ["edit/configurations", "edit/document units", "edit/document scale (1 : n)",
                       "edit/common segments ($fn)",
                       "edit/locate openscad", "edit/language"])]),
     ("&Window", [
-        "file/new window", "-", "view/customizer (sliders)",
-        "ai/chatbox (requires api key)", "view/vibe model"]),
+        "view/viewport", "-", "file/new window", "file/close"]),
     ("&Help", ["help"]),
 ]
 

@@ -74,7 +74,10 @@ OFF_RIBBON = {"New Object", "Exploded View", "Animate ($t)",
               "Animate ($t)…", "Animate ($t)...",
               # the planes' show / hide lives on the 3D view's glasses
               # (the user, 2026-11-14: not on the ribbon)
-              "Show main planes in 3D"}
+              "Show main planes in 3D",
+              # Tools ▸ Equations opens the Variables tab, Settings the
+              # app's settings: menu items in SolidWorks too (2026-12-14)
+              "Equations...", "Settings..."}
 
 
 def _ribbon_actions(win):
