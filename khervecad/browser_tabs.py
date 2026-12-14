@@ -108,9 +108,22 @@ def install(panel):
     panel._tabs_button = button
     bar = panel.tabBar()
     bar.setContextMenuPolicy(Qt.CustomContextMenu)
-    bar.customContextMenuRequested.connect(
-        lambda pos: menu(panel).exec_(bar.mapToGlobal(pos)))
+    # a plain function kept on the panel: a lambda slot here crashed
+    # Python 3.14 + PyQt5 inside the slot call (right-click on a tab
+    # closed the app, 2026-12-14)
+    panel._tab_menu = _TabMenu(panel, bar)
+    bar.customContextMenuRequested.connect(panel._tab_menu.show)
     apply(panel)
+
+
+class _TabMenu:
+    """The tab bar's right-click as a bound method (see install)."""
+
+    def __init__(self, panel, bar):
+        self.panel, self.bar = panel, bar
+
+    def show(self, pos):
+        menu(self.panel).exec_(self.bar.mapToGlobal(pos))
 
 
 def caption_button(panel):

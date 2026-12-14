@@ -60,3 +60,34 @@ def test_show_in_model_from_a_code_line():
     b.code.show_in_model.emit(line); app.processEvents()
     assert b._selected_ids and b.node_at_line(line).type == "sphere"
     w._dirty = False; w.close()
+
+
+def test_right_click_on_the_tab_bar_opens_the_menu():
+    """It closed the whole app (2026-12-14): the slot was a lambda."""
+    from PyQt5.QtCore import QTimer
+    app = QApplication.instance() or QApplication([])
+    from khervecad.mainwindow import MainWindow
+    w = MainWindow(); w.show(); app.processEvents()
+    bar = w.builder.tabBar()
+    seen = []
+
+    def close():
+        m = QApplication.activePopupWidget()
+        seen.append(m)
+        if m:
+            m.close()
+    QTimer.singleShot(300, close)
+    bar.customContextMenuRequested.emit(bar.tabRect(0).center())
+    assert seen and seen[0] is not None
+    w._dirty = False; w.close()
+
+
+def test_code_scope_shows_its_whole_words():
+    app = QApplication.instance() or QApplication([])
+    from khervecad.mainwindow import MainWindow
+    w = MainWindow(); w.show(); app.processEvents()
+    box = w.builder.code_scope
+    need = max(box.fontMetrics().horizontalAdvance(box.itemText(i))
+               for i in range(box.count()))
+    assert box.sizeHint().width() > need
+    w._dirty = False; w.close()

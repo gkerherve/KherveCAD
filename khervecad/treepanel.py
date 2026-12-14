@@ -2208,9 +2208,8 @@ class BuilderPanel(QTabWidget):
         self.code_scope.setToolTip(language.tr(
             "Show / apply the whole program, or only the active "
             "Object's module"))
-        self.code_scope.setSizeAdjustPolicy(
-            QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.code_scope.setMinimumContentsLength(6)
+        # wide enough for its words (2026-12-14, the user: "Whole progra")
+        self.code_scope.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         self.code_scope.currentIndexChanged.connect(
             lambda _i: self.refresh_code(force=True))
         crow.addWidget(self.code_scope)
