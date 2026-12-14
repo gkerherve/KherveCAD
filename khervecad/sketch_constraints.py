@@ -987,14 +987,75 @@ VARIABLE = "kcad_constraints"
 
 
 def code(container):
-    """The container's rows as one OpenSCAD ASSIGNMENT carrying them as
-    JSON text. Not a module call: a call is a CHILD, and first in a
-    difference() it became the (empty) body — the whole part rendered
-    empty in OpenSCAD (2026-10-21). An assignment is no geometry."""
+    """The container's rows as one OpenSCAD ASSIGNMENT — a list, one
+    relation a line, the shapes named in a comment (2026-12-14, the user:
+    the JSON string `"[{\\"kind\\":...` meant nothing to a person or an
+    assistant). OpenSCAD reads it as a plain unused list. Not a module
+    call: a call is a CHILD, and first in a difference() it became the
+    (empty) body (2026-10-21). An assignment is no geometry."""
     import json
-    text = json.dumps(rows(container), separators=(",", ":"))
-    text = text.replace("\\", "\\\\").replace('"', '\\"')
-    return '%s = "%s";' % (VARIABLE, text)
+    lines = []
+    for row in rows(container):
+        cells = [row["kind"]] + list(row["refs"])
+        extra = {k: v for k, v in row.items()
+                 if k not in ("kind", "refs", "value", "at")}
+        if extra:
+            # an unusual row (driven, rim, a face reference...) whole
+            text = json.dumps(row, separators=(",", ":"))
+            cells = ["row", text]
+        else:
+            if "value" in row:
+                cells.append(row["value"])
+            if "at" in row:
+                cells.append(["at", [round(float(c), 6) for c in row["at"]]])
+        lines.append((_cells(cells), _names(container, row)))
+    if not lines:
+        return "%s = [];" % VARIABLE
+    width = max(len(c) for c, _n in lines)
+    body = []
+    for i, (cells, names) in enumerate(lines):
+        comma = "," if i < len(lines) - 1 else ""
+        note = ("  // " + names) if names else ""
+        body.append("    " + (cells + comma).ljust(width + 1) + note)
+    return "%s = [\n%s\n];" % (VARIABLE, "\n".join(body))
+
+
+def _cells(cells):
+    import json
+
+    def one(c):
+        if isinstance(c, str):
+            return json.dumps(c)
+        if isinstance(c, (list, tuple)):
+            return "[" + ", ".join(one(x) for x in c) + "]"
+        if isinstance(c, float) and c.is_integer():
+            return str(int(c))
+        return str(c)
+    return one(list(cells))
+
+
+def _names(container, row):
+    """"Line 2 (start), Rectangle 1 (corner 4)" for a row's refs."""
+    words = {"p1": "start", "p2": "end", "m": "middle", "l": "",
+             "c": "centre", "o": "", "e0": "bottom", "e1": "right",
+             "e2": "top", "e3": "left"}
+    out = []
+    for ref in row.get("refs", []):
+        try:
+            index, ent = str(ref).split(".", 1)
+            node = container.children[int(index)]
+        except (ValueError, IndexError):
+            continue
+        name = node.name
+        if ent.startswith("v") and ent[1:].isdigit():
+            what = "corner %d" % (int(ent[1:]) + 1)
+        elif ent.startswith("e") and ent[1:].isdigit() and \
+                ent not in words:
+            what = "side %d" % (int(ent[1:]) + 1)
+        else:
+            what = words.get(ent, ent)
+        out.append("%s (%s)" % (name, what) if what else name)
+    return ", ".join(out)
 
 
 def _b_constraints(parser, positional, named):
@@ -1019,18 +1080,28 @@ def _short_row(row):
     """A row written as an OpenSCAD list — ``["length", "0.e0", 50]``:
     the kind, then the refs, then the value (a number or an expression
     string after the refs) — as the dict the solver keeps."""
+    import json
+    if row and row[0] == "row" and len(row) > 1:       # an unusual row
+        try:
+            return json.loads(row[1])
+        except ValueError:
+            return None
     if not row or not isinstance(row[0], str) or row[0] not in KINDS:
         return None
-    refs, value = [], None
+    refs, value, at = [], None, None
     for cell in row[1:]:
         if isinstance(cell, str) and "." in cell and \
                 cell.split(".")[0].isdigit():
             refs.append(cell)
+        elif isinstance(cell, list) and cell and cell[0] == "at":
+            at = cell[1]
         elif value is None:
             value = cell
     out = {"kind": row[0], "refs": refs}
     if value is not None:
         out["value"] = value
+    if at is not None:
+        out["at"] = at
     return out
 
 
@@ -1052,7 +1123,11 @@ def take(container):
             except ValueError:
                 try:              # the list form, as the parser wrote it
                     import ast
-                    found = ast.literal_eval(text)
+                    import re as _re
+                    clean = _re.sub(r"//[^\n]*", "", text)
+                    clean = _re.sub(r"\btrue\b", "True", clean)
+                    clean = _re.sub(r"\bfalse\b", "False", clean)
+                    found = ast.literal_eval(clean)
                 except (ValueError, SyntaxError):
                     found = []
             found = [_short_row(r) if isinstance(r, list) else r

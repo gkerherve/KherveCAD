@@ -702,8 +702,8 @@ def _constraint_line(node, lines, indent):
     survive the program — export, import, Apply code."""
     if node.params.get("constraints"):
         from . import sketch_constraints
-        lines.append(("    " * indent + sketch_constraints.code(node),
-                      node))
+        for line in sketch_constraints.code(node).split("\n"):
+            lines.append(("    " * indent + line, node))
 
 
 def name_tag(name) -> str:
