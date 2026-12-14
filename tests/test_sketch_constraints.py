@@ -194,16 +194,21 @@ def test_ribbon_has_a_constraints_panel(app):
         assert "sketch_constrain" in keys
         _t, acts = ribbon.panel_actions(win, "sketch_constrain")
         data = [a.data() for a in acts]
-        assert data[:2] == ["con_dimension", "con_delete"]
+        # SolidWorks: Smart Dimension is the large button beside Sketch,
+        # not in this panel (ribbon.panel_actions, the user's choice)
+        assert data[0] == "con_delete" and "con_dimension" not in data
         assert data[-2:] == ["con_auto", "con_list"]
         # Equal is among the icons the Fusion panel shows (it was 9th
         # of 8 shown, hidden in the drop-down)
         assert data.index("con_equal") < ribbon.PANEL_SHOWN[
             "sketch_constrain"]
         for kind, _g in ui.TOOLS:
-            assert ui.tool_of(kind) in data
+            if ui.tool_of(kind) != ui.DIMENSION:
+                assert ui.tool_of(kind) in data
         _t, create = ribbon.panel_actions(win, "sketch")
-        assert not any(str(a.data()).startswith("con_") for a in create)
+        assert not any(str(a.data()).startswith("con_") and
+                       a.data() != ui.DIMENSION for a in create)
+        assert any(a.data() == ui.DIMENSION for a in create)
         next(a for a in acts if a.data() == "con_parallel").trigger()
         assert win.view2d.scene().tool == "con_parallel"
     finally:
