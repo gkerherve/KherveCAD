@@ -43,3 +43,20 @@ def test_detached_code_window_can_stay_on_top():
     b._on_top_act.setChecked(False)
     browser_tabs.attach(b)
     w._dirty = False; w.close()
+
+
+def test_show_in_model_from_a_code_line():
+    app = QApplication.instance() or QApplication([])
+    from khervecad.mainwindow import MainWindow
+    from khervecad.scadparse import parse_scad
+    w = MainWindow(); w.show(); app.processEvents()
+    b = w.builder
+    b.setCurrentWidget(b._code_page); app.processEvents()
+    w.model.root = parse_scad("cube(5);\ntranslate([20, 0, 0]) sphere(3);\n")[0]
+    w.model.structure_changed.emit() if hasattr(w.model, "structure_changed") else None
+    b.refresh_code(force=True); app.processEvents()
+    text = b.code.toPlainText().splitlines()
+    line = next(i for i, t in enumerate(text) if "sphere" in t)
+    b.code.show_in_model.emit(line); app.processEvents()
+    assert b._selected_ids and b.node_at_line(line).type == "sphere"
+    w._dirty = False; w.close()

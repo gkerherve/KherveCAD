@@ -1612,6 +1612,8 @@ class CodeView(QPlainTextEdit):
     INDENT = "    "
     #: wrapping switched (toolbar button or right-click menu)
     wrap_changed = pyqtSignal(bool)
+    #: right-click ▸ Show in Model on this line (0-based)
+    show_in_model = pyqtSignal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1752,6 +1754,16 @@ class CodeView(QPlainTextEdit):
         act.setCheckable(True)
         act.setChecked(self.wrapping())
         act.toggled.connect(self.set_wrapping)
+        # the reverse of a tree click: the object these lines make
+        # (2026-12-14, the user)
+        cur = self.cursorForPosition(event.pos())
+        if not self.textCursor().hasSelection():
+            self.setTextCursor(cur)
+        line = self.textCursor().blockNumber()
+        show = menu.addAction(language.tr("Show in Model"))
+        show.triggered.connect(lambda: self.show_in_model.emit(line))
+        menu.insertAction(menu.actions()[0], show)
+        menu.insertSeparator(menu.actions()[1])
         menu.exec_(event.globalPos())
         menu.deleteLater()
 
@@ -2446,6 +2458,24 @@ class BuilderPanel(QTabWidget):
         """OpenSCAD compiler errors mapped to nodes ({id: message})."""
         self._engine_errors = errors or {}
         self._refresh_errors()
+
+    def node_at_line(self, line):
+        """The innermost node whose code spans *line*."""
+        best = None
+        for nid, (start, end) in getattr(self, "_spans", {}).items():
+            if start <= line < end and (best is None or
+                                        end - start < best[1] - best[0]):
+                best = (start, end, nid)
+        if best is None:
+            return None
+        def walk(n):
+            if n.id == best[2]:
+                return n
+            for c in n.children:
+                hit = walk(c)
+                if hit is not None:
+                    return hit
+        return walk(self.model.root)
 
     def highlight_nodes(self, nodes):
         """Mark the selected objects' lines in the code tab."""

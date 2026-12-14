@@ -174,6 +174,7 @@ class MainWindow(QMainWindow):
         self.builder.currentChanged.connect(
             lambda _i: self._isolation_changed())
         self.builder.tree.pick_anchor.connect(self._start_anchor_pick)
+        self.builder.code.show_in_model.connect(self._code_line_picked)
         self.builder.object_tab.tree.pick_anchor.connect(
             self._start_anchor_pick)
         self.builder.tree.snap_objects.connect(self._start_snap)
@@ -1476,6 +1477,16 @@ class MainWindow(QMainWindow):
                 self.view2d.zoom_selection()
         finally:
             self._syncing = False
+
+    def _code_line_picked(self, line):
+        """Code ▸ right-click ▸ Show in Model: select what the line makes."""
+        node = self.builder.node_at_line(line)
+        if node is None:
+            self.statusBar().showMessage(
+                language.tr("No object on this line"), 3000)
+            return
+        self._scene_selected([node])
+        self.statusBar().showMessage(node.name, 3000)
 
     def _scene_selected(self, nodes):
         if self._syncing:
