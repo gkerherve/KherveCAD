@@ -1635,7 +1635,7 @@ class CodeView(QPlainTextEdit):
     # ----------------------------------------------------- line numbers
     def line_number_area_width(self):
         digits = len(str(max(1, self.blockCount())))
-        return 12 + self.fontMetrics().horizontalAdvance("9") * digits
+        return 14 + self.fontMetrics().horizontalAdvance("9") * max(digits, 2)
 
     def _update_gutter_width(self, _count):
         self.setViewportMargins(self.line_number_area_width(), 0, 0, 0)
@@ -1660,6 +1660,9 @@ class CodeView(QPlainTextEdit):
         from .style import tokens
         t = tokens()
         painter = QPainter(self._gutter)
+        # the code's own font: the gutter's UI font was larger than the
+        # width measured for it, so the numbers came out cut (2026-12-14)
+        painter.setFont(self.font())
         bg = QColor(t.get("chrome", "#f0f0f0"))
         painter.fillRect(event.rect(), bg)
         pen = QColor("#7f848e" if t.get("dark") else "#9aa0a6")
@@ -2504,6 +2507,14 @@ class BuilderPanel(QTabWidget):
         self._detach_act = tb.addAction(
             icons.icon("mdi.open-in-new"), language.tr("Detach"),
             lambda: browser_tabs.toggle_detach(self))
+        # the detached window above the others (2026-12-14, the user)
+        self._on_top_act = tb.addAction(
+            icons.icon("mdi.pin-outline"), language.tr("Keep on top"))
+        self._on_top_act.setCheckable(True)
+        self._on_top_act.setToolTip(language.tr(
+            "Keep the code window above the other windows"))
+        self._on_top_act.toggled.connect(
+            lambda on: browser_tabs.keep_on_top(self, on))
         browser_tabs._sync_button(self)
         return tb
 

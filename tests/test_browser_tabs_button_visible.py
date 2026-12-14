@@ -27,3 +27,19 @@ def test_code_tab_keeps_its_icon_after_detach_and_attach():
     browser_tabs.attach(b); app.processEvents()
     assert not b.tabIcon(b.indexOf(b._code_page)).isNull()
     w._dirty = False; w.close()
+
+
+def test_detached_code_window_can_stay_on_top():
+    app = QApplication.instance() or QApplication([])
+    from khervecad.mainwindow import MainWindow
+    from khervecad import browser_tabs
+    w = MainWindow(); w.show(); app.processEvents()
+    b = w.builder
+    assert not b._on_top_act.isVisible()
+    browser_tabs.detach(b); app.processEvents()
+    assert b._on_top_act.isVisible()
+    b._on_top_act.setChecked(True); app.processEvents()
+    assert b._code_window.windowFlags() & Qt.WindowStaysOnTopHint
+    b._on_top_act.setChecked(False)
+    browser_tabs.attach(b)
+    w._dirty = False; w.close()

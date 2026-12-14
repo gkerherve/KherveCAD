@@ -156,6 +156,13 @@ def detach(panel):
     win.resize(760, 820)
     win.finished.connect(lambda _r: attach(panel))
     panel._code_window = win
+    from PyQt5.QtCore import QSettings
+    on = QSettings("Kherve", "KherveCAD").value(
+        "browser/code_on_top", False, type=bool)
+    win.setWindowFlag(Qt.WindowStaysOnTopHint, on)
+    top = getattr(panel, "_on_top_act", None)
+    if top is not None:
+        top.blockSignals(True); top.setChecked(on); top.blockSignals(False)
     _sync_button(panel)
     win.show()
     panel.refresh_code(force=True)
@@ -197,7 +204,20 @@ def is_detached(panel):
     return getattr(panel, "_code_window", None) is not None
 
 
+def keep_on_top(panel, on):
+    """The detached code window stays above every other window."""
+    from PyQt5.QtCore import QSettings, Qt
+    QSettings("Kherve", "KherveCAD").setValue("browser/code_on_top", bool(on))
+    win = getattr(panel, "_code_window", None)
+    if win is not None:
+        win.setWindowFlag(Qt.WindowStaysOnTopHint, bool(on))
+        win.show()
+
+
 def _sync_button(panel):
+    top = getattr(panel, "_on_top_act", None)
+    if top is not None:
+        top.setVisible(is_detached(panel))
     act = getattr(panel, "_detach_act", None)
     if act is None:
         return
