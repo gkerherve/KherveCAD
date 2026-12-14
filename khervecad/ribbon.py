@@ -413,6 +413,7 @@ def self_style(win):
 #: shares one (the six surfaces from curves are one node): path -> key
 PAINT = {
     "file/export for other cad (step/iges/rhino)": "export_cad",
+    "file/export for solidworks (step ap242)": "export_cad",
     "file/export openscad": "export_scad",
     "file/export animated character (glb)": "export_glb",
     "file/send to planetcraft": "planetcraft",

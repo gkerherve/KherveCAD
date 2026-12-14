@@ -275,6 +275,48 @@ def _tab_code(d):
     d.line(QPointF(0.56, 0.36), QPointF(0.46, 0.80), ink, 0.065)
 
 
+@draws("sk_normal_to")
+def _normal_to(d):
+    """Normal To: a blue arrow straight down onto a grey plane (the
+    drawing sketch_views painted, now in the catalogue)."""
+    d.poly([QPointF(0.09, 0.69), QPointF(0.62, 0.69), QPointF(0.91, 0.88),
+            QPointF(0.38, 0.88)], QColor(205, 210, 218), width=0.035)
+    blue = QColor(40, 110, 200)
+    d.line(QPointF(0.5, 0.09), QPointF(0.5, 0.56), blue, 0.08)
+    d.poly([QPointF(0.34, 0.47), QPointF(0.66, 0.47), QPointF(0.5, 0.72)],
+           blue, edge=False)
+
+
+def _view_cube(d, a, b):
+    """A cube as a view sees it: pale top, blue front-left, grey right."""
+    a, b = a / 64.0, b / 64.0
+    t = 6 / 64.0
+    top = [(0.5, t), (0.906, t + a), (0.5, t + 2 * a), (0.094, t + a)]
+    left = [(0.094, t + a), (0.5, t + 2 * a), (0.5, 0.906),
+            (0.094, 0.906 - a)]
+    right = [(0.5, t + 2 * a), (0.906, t + a), (0.906, 0.906 - a),
+             (0.5, 0.906)]
+    for pts, fill in ((top, QColor(232, 234, 238)),
+                      (left, QColor(40, 110, 200)),
+                      (right, QColor(190, 196, 206))):
+        d.poly([QPointF(*q) for q in pts], fill, width=0.035)
+
+
+@draws("view_isometric")
+def _iso(d):
+    _view_cube(d, 14, 14)
+
+
+@draws("view_dimetric")
+def _dimetric(d):
+    _view_cube(d, 8, 18)
+
+
+@draws("view_trimetric")
+def _trimetric(d):
+    _view_cube(d, 10, 20)
+
+
 @draws("common_segments")
 def _segments(d):
     """Common segments ($fn): a faceted cylinder with its facets lit
